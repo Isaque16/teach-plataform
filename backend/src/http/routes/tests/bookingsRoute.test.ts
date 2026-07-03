@@ -3,7 +3,13 @@ import app from '@/http/server'
 import db from '@/db/connection'
 import { sql } from 'drizzle-orm'
 import { env } from '@/env'
-import { users, profiles, teacherProfiles, subjects, bookings } from '@/db/schema'
+import {
+  users,
+  profiles,
+  teacherProfiles,
+  subjects,
+  bookings,
+} from '@/db/schema'
 import * as jose from 'jose'
 
 const BASE_URL = 'http://localhost/api/bookings'
@@ -100,16 +106,14 @@ describe('Bookings Router', () => {
     const startAt = new Date(Date.now() + 86400000)
     const endAt = new Date(startAt.getTime() + 3600000)
 
-    await db
-      .insert(bookings)
-      .values({
-        studentId: studentUser.id,
-        teacherId: teacherUser.id,
-        subjectId: subject.id,
-        startAt,
-        endAt,
-        status: 'confirmed',
-      })
+    await db.insert(bookings).values({
+      studentId: studentUser.id,
+      teacherId: teacherUser.id,
+      subjectId: subject.id,
+      startAt,
+      endAt,
+      status: 'confirmed',
+    })
 
     const authToken = await createAuthToken(studentUser.id)
 
@@ -361,16 +365,14 @@ describe('Bookings Router', () => {
     const conflictStart = new Date(startAt.getTime() + 7200000)
     const conflictEnd = new Date(conflictStart.getTime() + 3600000)
 
-    await db
-      .insert(bookings)
-      .values({
-        studentId: studentUser.id,
-        teacherId: teacherUser.id,
-        subjectId: subject.id,
-        startAt: conflictStart,
-        endAt: conflictEnd,
-        status: 'confirmed',
-      })
+    await db.insert(bookings).values({
+      studentId: studentUser.id,
+      teacherId: teacherUser.id,
+      subjectId: subject.id,
+      startAt: conflictStart,
+      endAt: conflictEnd,
+      status: 'confirmed',
+    })
 
     const authToken = await createAuthToken(studentUser.id)
 

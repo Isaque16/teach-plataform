@@ -16,9 +16,7 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
 
   .get(
     '',
-    ({ query }) => {
-      const { subject, maxPrice } = query
-
+    ({ query: { subject, maxPrice } }) => {
       let queryBuilder = db
         .selectDistinctOn([teacherProfiles.id], {
           id: teacherProfiles.id,
@@ -66,9 +64,7 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
 
   .get(
     '/:id',
-    async ({ params, status }) => {
-      const { id: teacherId } = params
-
+    async ({ params: { id: teacherId }, status }) => {
       const teacher = await db.query.teacherProfiles.findFirst({
         where: eq(teacherProfiles.id, teacherId),
         with: {
@@ -182,10 +178,10 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         })
       }
 
-      return {
+      return status(200, {
         message: 'Professor atualizado com sucesso',
         data: updatedTeacher,
-      }
+      })
     },
     {
       params: t.Object({
@@ -210,7 +206,7 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         return status(404, 'Professor não encontrado')
       }
 
-      return status(204)
+      return status(204, deletedTeacher)
     },
     {
       params: t.Object({

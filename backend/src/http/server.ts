@@ -1,10 +1,14 @@
 import { Elysia } from 'elysia'
-import teachersRoute from './routes/teachersRoute'
-import bookingsRoute from '@/http/routes/bookingsRoute'
+import teacherRoute from './routes/teachersRoute'
+import bookingRoute from '@/http/routes/bookingsRoute'
+import subjectRoute from '@/http/routes/subjectRoute'
+import availabilitiesRoute from '@/http/routes/availabilitiesRoute'
 
 const app = new Elysia({ prefix: '/api' })
-  .use(teachersRoute)
-  .use(bookingsRoute)
+  .use(teacherRoute)
+  .use(bookingRoute)
+  .use(subjectRoute)
+  .use(availabilitiesRoute)
   .get('/', () => 'Hello Elysia')
   .listen(3333)
 

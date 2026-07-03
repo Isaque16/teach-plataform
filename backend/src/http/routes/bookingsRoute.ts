@@ -1,15 +1,22 @@
 import { Elysia, t } from 'elysia'
 import { auth } from '@/http/auth'
 import db from '@/db/connection'
-import { bookings, profiles, subjects, teacherProfiles, users } from '@/db/schema'
-import { and, eq, gt, lt, or, sql } from 'drizzle-orm' // Importado o 'sql'
+import {
+  bookings,
+  profiles,
+  subjects,
+  teacherProfiles,
+  users,
+} from '@/db/schema'
+import { and, eq, gt, lt, or, sql } from 'drizzle-orm'
 
 const bookingsRoute = new Elysia({ prefix: '/bookings' })
   .use(auth)
   .get('', async ({ getCurrentUser, status }) => {
     const { userId } = await getCurrentUser()
 
-    const result = await db.select({
+    const result = await db
+      .select({
         id: bookings.id,
         startAt: bookings.startAt,
         endAt: bookings.endAt,
@@ -20,28 +27,35 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
         isVerified: teacherProfiles.isVerified,
         averageRating: teacherProfiles.averageRating,
       })
-        .from(bookings)
-        .innerJoin(subjects, eq(bookings.subjectId, subjects.id))
-        .innerJoin(users, eq(bookings.teacherId, users.id))
-        .innerJoin(teacherProfiles, eq(users.id, teacherProfiles.userId))
-        .innerJoin(profiles, eq(users.id, profiles.userId))
-        .where(or(eq(bookings.studentId, Number(userId)), eq(bookings.teacherId, Number(userId))))
+      .from(bookings)
+      .innerJoin(subjects, eq(bookings.subjectId, subjects.id))
+      .innerJoin(users, eq(bookings.teacherId, users.id))
+      .innerJoin(teacherProfiles, eq(users.id, teacherProfiles.userId))
+      .innerJoin(profiles, eq(users.id, profiles.userId))
+      .where(
+        or(
+          eq(bookings.studentId, Number(userId)),
+          eq(bookings.teacherId, Number(userId))
+        )
+      )
 
     return status(200, { data: result })
   })
+
   .get(
     '/:id',
     async ({ params, status }) => {
-      const [result] = await db.select({
-        startAt: bookings.startAt,
-        endAt: bookings.endAt,
-        status: bookings.status,
-        name: subjects.name,
-        fullTeacherName: sql<string>`CONCAT(${profiles.firstName} || ' ' || ${profiles.lastName})`,
-        avatarUrl: profiles.avatarUrl,
-        isVerified: teacherProfiles.isVerified,
-        averageRating: teacherProfiles.averageRating,
-      })
+      const [result] = await db
+        .select({
+          startAt: bookings.startAt,
+          endAt: bookings.endAt,
+          status: bookings.status,
+          name: subjects.name,
+          fullTeacherName: sql<string>`CONCAT(${profiles.firstName} || ' ' || ${profiles.lastName})`,
+          avatarUrl: profiles.avatarUrl,
+          isVerified: teacherProfiles.isVerified,
+          averageRating: teacherProfiles.averageRating,
+        })
         .from(bookings)
         .innerJoin(subjects, eq(bookings.subjectId, subjects.id))
         .innerJoin(users, eq(bookings.teacherId, users.id))
@@ -61,6 +75,7 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
       }),
     }
   )
+
   .post(
     '',
     async ({ body, getCurrentUser, status }) => {
@@ -101,6 +116,7 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
       }),
     }
   )
+
   .put(
     '/:id',
     async ({ params, body, getCurrentUser, status }) => {
@@ -150,6 +166,7 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
       }),
     }
   )
+
   .delete(
     '/:id',
     async ({ params, status }) => {

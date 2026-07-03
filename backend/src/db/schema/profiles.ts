@@ -1,10 +1,4 @@
-import {
-  integer,
-  pgTable,
-  serial,
-  text,
-  varchar,
-} from 'drizzle-orm/pg-core'
+import { integer, pgTable, serial, text, varchar } from 'drizzle-orm/pg-core'
 import { users } from './users'
 
 export const profiles = pgTable('profiles', {

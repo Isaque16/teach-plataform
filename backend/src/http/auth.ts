@@ -54,5 +54,4 @@ export const auth = new Elysia()
         userId: payload.sub,
       }
     },
-  })
-)
+  }))
