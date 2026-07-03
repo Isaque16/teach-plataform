@@ -1,11 +1,10 @@
 # Backend
 backend/.env
-backend/node_modules
 
 # frontend
 frontend/.env
-frontend/node_modules
 
+node_modules
 .env
 .idea
 .vscode

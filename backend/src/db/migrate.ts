@@ -1,6 +1,6 @@
 import postgres from 'postgres'
 import chalk from 'chalk'
-import { env } from '../env'
+import { env } from '@/env'
 
 import { drizzle } from 'drizzle-orm/postgres-js'
 import { migrate } from 'drizzle-orm/postgres-js/migrator'

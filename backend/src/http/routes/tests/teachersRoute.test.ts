@@ -1,10 +1,8 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import app from '../../server'
-import db from '../../../db/connection'
+import app from '@/http/server'
+import db from '@/db/connection'
 import { sql } from 'drizzle-orm'
-import { users } from '../../../db/schema/users'
-import { profiles } from '../../../db/schema/profiles'
-import { teacherProfiles } from '../../../db/schema/teachers'
+import { users, profiles, teacherProfiles } from '@/db/schema'
 
 const BASE_URL = 'http://localhost/api/teachers'
 
@@ -14,22 +12,29 @@ describe('Teachers Router', () => {
 
   beforeAll(async () => {
     try {
-      await db.execute(sql`TRUNCATE TABLE users, teacher_profiles RESTART IDENTITY CASCADE;`);
+      await db.execute(
+        sql`TRUNCATE TABLE users, teacher_profiles RESTART IDENTITY CASCADE;`
+      )
     } catch (error) {
-      console.error("❌ Falha ao preparar o banco de dados para os testes:", error);
-      throw error;
+      console.error(
+        '❌ Falha ao preparar o banco de dados para os testes:',
+        error
+      )
+      throw error
     }
-  });
+  })
 
   beforeEach(async () => {
-    await db.execute(sql`TRUNCATE TABLE users RESTART IDENTITY CASCADE;`);
+    await db.execute(sql`TRUNCATE TABLE users RESTART IDENTITY CASCADE;`)
 
-    // Cria o usuário
-    const [teacherUser] = await db.insert(users).values({
-      email: 'exemple@gmail.com',
-      passwordHash: '123',
-      role: 'teacher',
-    }).returning()
+    const [teacherUser] = await db
+      .insert(users)
+      .values({
+        email: 'exemple@gmail.com',
+        passwordHash: '123',
+        role: 'teacher',
+      })
+      .returning()
 
     await db.insert(profiles).values({
       userId: teacherUser.id,
@@ -39,13 +44,16 @@ describe('Teachers Router', () => {
       bio: 'Professor experiente de matemática.',
     })
 
-    const [teacherProfile] = await db.insert(teacherProfiles).values({
-      userId: teacherUser.id,
-      hourlyRate: '20',
-      bioVideoUrl: 'https://youtube.com/watch?v=123',
-      isVerified: true,
-      averageRating: '2',
-    }).returning()
+    const [teacherProfile] = await db
+      .insert(teacherProfiles)
+      .values({
+        userId: teacherUser.id,
+        hourlyRate: '20',
+        bioVideoUrl: 'https://youtube.com/watch?v=123',
+        isVerified: true,
+        averageRating: '2',
+      })
+      .returning()
 
     sharedTeacherUser = teacherUser
     sharedTeacherProfile = teacherProfile
@@ -59,7 +67,6 @@ describe('Teachers Router', () => {
 
     const data = await response.json()
     expect(Array.isArray(data)).toBe(true)
-    console.log("Retorno da API na listagem:", data)
     expect(data.length).toBe(1)
   })
 
@@ -81,19 +88,22 @@ describe('Teachers Router', () => {
   })
 
   it('should create a new teacher profile', async () => {
-    const [newUser] = await db.insert(users).values({
-      email: 'new_teacher@gmail.com',
-      passwordHash: '123',
-      role: 'teacher',
-    }).returning()
+    const [newUser] = await db
+      .insert(users)
+      .values({
+        email: 'new_teacher@gmail.com',
+        passwordHash: '123',
+        role: 'teacher',
+      })
+      .returning()
 
     const request = new Request(BASE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         userId: newUser.id,
-        hourlyRate: 50.00,
-        bioVideoUrl: 'https://youtube.com/watch?v=123'
+        hourlyRate: 50.0,
+        bioVideoUrl: 'https://youtube.com/watch?v=123',
       }),
     })
 
@@ -111,9 +121,9 @@ describe('Teachers Router', () => {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         userId: sharedTeacherUser.id,
-        hourlyRate: 60.00,
-        bioVideoUrl: 'https://youtube.com/watch?v=changed'
-      })
+        hourlyRate: 60.0,
+        bioVideoUrl: 'https://youtube.com/watch?v=changed',
+      }),
     })
 
     const response = await app.handle(request)
@@ -122,7 +132,7 @@ describe('Teachers Router', () => {
 
   it('should delete a teacher profile', async () => {
     const request = new Request(`${BASE_URL}/${sharedTeacherUser.id}`, {
-      method: 'DELETE'
+      method: 'DELETE',
     })
 
     const response = await app.handle(request)

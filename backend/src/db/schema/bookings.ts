@@ -1,4 +1,10 @@
-import { integer, pgEnum, pgTable, serial, timestamp } from 'drizzle-orm/pg-core'
+import {
+  integer,
+  pgEnum,
+  pgTable,
+  serial,
+  timestamp,
+} from 'drizzle-orm/pg-core'
 import { users } from './users'
 
 import { subjects } from './subjects'

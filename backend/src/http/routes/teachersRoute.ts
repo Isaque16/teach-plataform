@@ -1,54 +1,60 @@
 import { Elysia, t } from 'elysia'
-import db from '../../db/connection'
+import db from '@/db/connection'
 import { and, eq, lte } from 'drizzle-orm'
-import { users } from '../../db/schema/users'
-import { profiles } from '../../db/schema/profiles'
-import { teacherProfiles, teacherSubjects } from '../../db/schema/teachers'
-import { subjects } from '../../db/schema/subjects'
+import {
+  users,
+  profiles,
+  subjects,
+  teacherProfiles,
+  teacherSubjects,
+} from '@/db/schema'
 
-export const publicTeachers = new Elysia({ prefix: '/teachers' })
+const teachersRoute = new Elysia({ prefix: '/teachers' })
   .onError(({ code, error }) => {
     if (code === 'NOT_FOUND') return error
   })
 
   .get(
     '',
-      ({ query }) => {
+    ({ query }) => {
       const { subject, maxPrice } = query
 
       let queryBuilder = db
-      .selectDistinctOn([teacherProfiles.id], {
-        id: teacherProfiles.id,
-        userId: teacherProfiles.userId,
-        firstName: profiles.firstName,
-        lastName: profiles.lastName,
-        avatarUrl: profiles.avatarUrl,
-        bio: profiles.bio,
-        hourlyRate: teacherProfiles.hourlyRate,
-        averageRating: teacherProfiles.averageRating,
-      })
-      .from(teacherProfiles)
-      .innerJoin(users, eq(teacherProfiles.userId, users.id))
-      .innerJoin(profiles, eq(users.id, profiles.userId))
-      .leftJoin(teacherSubjects, eq(teacherProfiles.userId, teacherSubjects.teacherId))
-      .leftJoin(subjects, eq(teacherSubjects.subjectId, subjects.id))
-      .$dynamic()
+        .selectDistinctOn([teacherProfiles.id], {
+          id: teacherProfiles.id,
+          userId: teacherProfiles.userId,
+          firstName: profiles.firstName,
+          lastName: profiles.lastName,
+          avatarUrl: profiles.avatarUrl,
+          bio: profiles.bio,
+          hourlyRate: teacherProfiles.hourlyRate,
+          averageRating: teacherProfiles.averageRating,
+        })
+        .from(teacherProfiles)
+        .innerJoin(users, eq(teacherProfiles.userId, users.id))
+        .innerJoin(profiles, eq(users.id, profiles.userId))
+        .leftJoin(
+          teacherSubjects,
+          eq(teacherProfiles.userId, teacherSubjects.teacherId)
+        )
+        .leftJoin(subjects, eq(teacherSubjects.subjectId, subjects.id))
+        .$dynamic()
 
-    const conditions = []
+      const conditions = []
 
-    if (maxPrice) {
-      conditions.push(lte(teacherProfiles.hourlyRate, maxPrice.toString()))
-    }
+      if (maxPrice) {
+        conditions.push(lte(teacherProfiles.hourlyRate, maxPrice.toString()))
+      }
 
-    if (subject) {
-      conditions.push(eq(subjects.slug, subject))
-    }
+      if (subject) {
+        conditions.push(eq(subjects.slug, subject))
+      }
 
-    if (conditions.length > 0) {
-      queryBuilder = queryBuilder.where(and(...conditions))
-    }
+      if (conditions.length > 0) {
+        queryBuilder = queryBuilder.where(and(...conditions))
+      }
 
-    return queryBuilder
+      return queryBuilder
     },
     {
       query: t.Object({
@@ -139,7 +145,10 @@ export const publicTeachers = new Elysia({ prefix: '/teachers' })
           })
           .returning()
 
-        return status(201, { message: 'Professor criado com sucesso', data: newTeacher })
+        return status(201, {
+          message: 'Professor criado com sucesso',
+          data: newTeacher,
+        })
       } catch {
         return status(400, {
           message: 'Erro ao criar professor. Verifique se o userId existe.',
@@ -209,3 +218,5 @@ export const publicTeachers = new Elysia({ prefix: '/teachers' })
       }),
     }
   )
+
+export default teachersRoute

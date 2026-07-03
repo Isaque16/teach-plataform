@@ -1,11 +1,12 @@
 {
-  "name": "frontned_test",
+  "name": "@teach-platform/frontned",
   "private": true,
   "version": "0.0.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "format": "prettier --write .",
     "lint": "eslint .",
     "preview": "vite preview"
   },

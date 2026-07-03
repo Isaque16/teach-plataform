@@ -1,9 +1,12 @@
 import db from './connection'
 import { sql } from 'drizzle-orm'
-import { users } from './schema/users'
-import { profiles } from './schema/profiles'
-import { teacherProfiles, teacherSubjects } from './schema/teachers'
-import { subjects } from './schema/subjects'
+import {
+  users,
+  profiles,
+  subjects,
+  teacherProfiles,
+  teacherSubjects,
+} from '@/db/schema'
 
 async function main() {
   console.log('🌱 Iniciando o processo de seeding...')

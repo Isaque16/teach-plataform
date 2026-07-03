@@ -1,9 +1,10 @@
-import 'dotenv/config'
 import { Elysia } from 'elysia'
-import { publicTeachers } from './routes/teachers'
+import teachersRoute from './routes/teachersRoute'
+import bookingsRoute from '@/http/routes/bookingsRoute'
 
 const app = new Elysia({ prefix: '/api' })
-  .use(publicTeachers)
+  .use(teachersRoute)
+  .use(bookingsRoute)
   .get('/', () => 'Hello Elysia')
   .listen(3333)
 
