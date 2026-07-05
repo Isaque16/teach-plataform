@@ -1,20 +1,23 @@
-import { integer, pgTable, serial, text, timestamp } from 'drizzle-orm/pg-core'
+import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { bookings } from './bookings'
 import { users } from './users'
 import { relations } from 'drizzle-orm'
 import { teacherProfiles } from './teachers'
 import { profiles } from './profiles'
+import { createId } from '@paralleldrive/cuid2'
 
 export const reviews = pgTable('reviews', {
-  id: serial('id').primaryKey(),
-  bookingId: integer('booking_id')
+  id: text('id')
+    .$defaultFn(() => createId())
+    .primaryKey(),
+  bookingId: text('booking_id')
     .references(() => bookings.id, { onDelete: 'cascade' })
     .notNull()
     .unique(),
-  studentId: integer('student_id')
+  studentId: text('student_id')
     .references(() => users.id)
     .notNull(),
-  teacherId: integer('teacher_id')
+  teacherId: text('teacher_id')
     .references(() => users.id)
     .notNull(),
   rating: integer('rating').notNull(),

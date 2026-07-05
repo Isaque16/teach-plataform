@@ -1,13 +1,9 @@
-import {
-  integer,
-  pgEnum,
-  pgTable,
-  serial,
-  timestamp,
-} from 'drizzle-orm/pg-core'
+import { pgEnum, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { users } from './users'
 
 import { subjects } from './subjects'
+import { relations } from 'drizzle-orm'
+import { createId } from '@paralleldrive/cuid2'
 
 export const bookingStatusEnum = pgEnum('booking_status', [
   'pending',
@@ -17,14 +13,16 @@ export const bookingStatusEnum = pgEnum('booking_status', [
 ])
 
 export const bookings = pgTable('bookings', {
-  id: serial('id').primaryKey(),
-  studentId: integer('student_id')
+  id: text('id')
+    .$defaultFn(() => createId())
+    .primaryKey(),
+  studentId: text('student_id')
     .references(() => users.id)
     .notNull(),
-  teacherId: integer('teacher_id')
+  teacherId: text('teacher_id')
     .references(() => users.id)
     .notNull(),
-  subjectId: integer('subject_id')
+  subjectId: text('subject_id')
     .references(() => subjects.id)
     .notNull(),
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
@@ -32,3 +30,12 @@ export const bookings = pgTable('bookings', {
   status: bookingStatusEnum('status').default('pending').notNull(),
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
+
+export const bookingsRelation = relations(bookings, ({ one }) => ({
+  subject: one(subjects, {
+    fields: [bookings.subjectId],
+    references: [subjects.id],
+  }),
+  teacher: one(users, { fields: [bookings.teacherId], references: [users.id] }),
+  student: one(users, { fields: [bookings.studentId], references: [users.id] }),
+}))

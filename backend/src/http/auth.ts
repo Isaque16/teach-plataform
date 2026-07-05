@@ -2,7 +2,7 @@ import { Elysia, t, type Static } from 'elysia'
 import jwt from '@elysiajs/jwt'
 
 import { env } from '@/env'
-import { UnauthorizedError } from './errors/unauthorized-error'
+import { UnauthorizedError } from './errors/unauthorizedError'
 
 const jwtPayload = t.Object({
   sub: t.String(),

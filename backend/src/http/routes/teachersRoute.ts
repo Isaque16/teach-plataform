@@ -1,58 +1,66 @@
-import { Elysia, t } from 'elysia'
+import { Elysia, NotFoundError, t } from 'elysia'
 import db from '@/db/connection'
-import { and, eq, lte } from 'drizzle-orm'
-import {
-  users,
-  profiles,
-  subjects,
-  teacherProfiles,
-  teacherSubjects,
-} from '@/db/schema'
+import { eq } from 'drizzle-orm'
+import { teacherProfiles } from '@/db/schema'
 
 const teachersRoute = new Elysia({ prefix: '/teachers' })
-  .onError(({ code, error }) => {
-    if (code === 'NOT_FOUND') return error
+  .onError(({ code, status, params }) => {
+    if (code === 'NOT_FOUND') {
+      return status(404, { message: `Teacher with ID ${params.id} not found` })
+    }
   })
 
   .get(
     '',
-    ({ query: { subject, maxPrice } }) => {
-      let queryBuilder = db
-        .selectDistinctOn([teacherProfiles.id], {
-          id: teacherProfiles.id,
-          userId: teacherProfiles.userId,
-          firstName: profiles.firstName,
-          lastName: profiles.lastName,
-          avatarUrl: profiles.avatarUrl,
-          bio: profiles.bio,
-          hourlyRate: teacherProfiles.hourlyRate,
-          averageRating: teacherProfiles.averageRating,
-        })
-        .from(teacherProfiles)
-        .innerJoin(users, eq(teacherProfiles.userId, users.id))
-        .innerJoin(profiles, eq(users.id, profiles.userId))
-        .leftJoin(
-          teacherSubjects,
-          eq(teacherProfiles.userId, teacherSubjects.teacherId)
-        )
-        .leftJoin(subjects, eq(teacherSubjects.subjectId, subjects.id))
-        .$dynamic()
-
-      const conditions = []
-
-      if (maxPrice) {
-        conditions.push(lte(teacherProfiles.hourlyRate, maxPrice.toString()))
-      }
+    async ({ query: { subject, maxPrice } }) => {
+      let targetSubjectId: string | undefined = undefined
 
       if (subject) {
-        conditions.push(eq(subjects.slug, subject))
+        const foundSubject = await db.query.subjects.findFirst({
+          where: (subjects, { eq }) => eq(subjects.slug, subject),
+          columns: { id: true },
+        })
+
+        if (!foundSubject) return []
+
+        targetSubjectId = foundSubject.id
       }
 
-      if (conditions.length > 0) {
-        queryBuilder = queryBuilder.where(and(...conditions))
-      }
+      const teachers = await db.query.teacherProfiles.findMany({
+        where: (teacher, { and, lte }) => {
+          const conditions = []
+          if (maxPrice)
+            conditions.push(lte(teacher.hourlyRate, maxPrice.toString()))
+          return and(...conditions)
+        },
+        with: {
+          user: {
+            with: { profile: true },
+          },
+          subjects: {
+            where: (ts, { eq }) =>
+              targetSubjectId ? eq(ts.subjectId, targetSubjectId) : undefined,
+            with: { subject: true },
+          },
+          availabilities: true,
+        },
+      })
 
-      return queryBuilder
+      const filteredTeachers = subject
+        ? teachers.filter((t) => t.subjects.length > 0)
+        : teachers
+
+      return filteredTeachers.map((t) => ({
+        id: t.id,
+        userId: t.userId,
+        firstName: t.user.profile?.firstName,
+        lastName: t.user.profile?.lastName,
+        avatarUrl: t.user.profile?.avatarUrl,
+        bio: t.user.profile?.bio,
+        hourlyRate: t.hourlyRate,
+        averageRating: t.averageRating,
+        availabilities: t.availabilities,
+      }))
     },
     {
       query: t.Object({
@@ -64,7 +72,7 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
 
   .get(
     '/:id',
-    async ({ params: { id: teacherId }, status }) => {
+    async ({ params: { id: teacherId } }) => {
       const teacher = await db.query.teacherProfiles.findFirst({
         where: eq(teacherProfiles.id, teacherId),
         with: {
@@ -89,11 +97,12 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
               },
             },
           },
+          availabilities: true,
         },
       })
 
       if (!teacher) {
-        throw status(404, { message: 'Professor não encontrado' })
+        throw new NotFoundError()
       }
 
       return {
@@ -119,11 +128,12 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
           createdAt: rev.createdAt,
           student: rev.studentProfile,
         })),
+        availabilities: teacher.availabilities,
       }
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
     }
   )
@@ -142,18 +152,19 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
           .returning()
 
         return status(201, {
-          message: 'Professor criado com sucesso',
+          message: 'Teacher profile created successfully',
           data: newTeacher,
         })
       } catch {
         return status(400, {
-          message: 'Erro ao criar professor. Verifique se o userId existe.',
+          message:
+            'Error trying to create teacher profile. Please check the provided data.',
         })
       }
     },
     {
       body: t.Object({
-        userId: t.Number(),
+        userId: t.String(),
         hourlyRate: t.Number(),
         bioVideoUrl: t.Optional(t.String()),
       }),
@@ -173,19 +184,17 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         .returning()
 
       if (!updatedTeacher) {
-        return status(404, {
-          message: 'Professor não encontrado para atualização',
-        })
+        throw new NotFoundError()
       }
 
       return status(200, {
-        message: 'Professor atualizado com sucesso',
+        message: 'Teacher updated successfully',
         data: updatedTeacher,
       })
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
       body: t.Object({
         hourlyRate: t.Optional(t.Number()),
@@ -203,14 +212,17 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         .returning()
 
       if (!deletedTeacher) {
-        return status(404, 'Professor não encontrado')
+        throw new NotFoundError()
       }
 
-      return status(204, deletedTeacher)
+      return status(200, {
+        message: 'Teacher deleted successfully',
+        data: deletedTeacher,
+      })
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
     }
   )

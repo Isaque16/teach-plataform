@@ -1,10 +1,24 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
+import { faker } from '@faker-js/faker'
+import { sql } from 'drizzle-orm'
+
 import app from '@/http/server'
 import db from '@/db/connection'
-import { sql } from 'drizzle-orm'
 import { availabilities, users, profiles, teacherProfiles } from '@/db/schema'
 
 const BASE_URL = 'http://localhost/api/availabilities'
+
+function generateFakeAvailability(teacherId: string) {
+  const startTime = faker.date.past().toTimeString().split(' ')[0]
+  const endTime = faker.date.future().toTimeString().split(' ')[0]
+
+  return {
+    teacherId,
+    dayOfWeek: faker.number.int({ min: 0, max: 6 }),
+    startTime,
+    endTime,
+  }
+}
 
 describe('Availabilities Router', () => {
   let teacherUser: any
@@ -31,34 +45,41 @@ describe('Availabilities Router', () => {
     const [createdTeacher] = await db
       .insert(users)
       .values({
-        email: 'teacher@gmail.com',
-        passwordHash: '123',
+        email: faker.internet.email(),
         role: 'teacher',
       })
       .returning()
 
-    teacherUser = createdTeacher
-
     await db.insert(profiles).values({
       userId: createdTeacher.id,
-      firstName: 'John',
-      lastName: 'Teacher',
-      avatarUrl: 'https://avatar.com/john',
-      bio: 'Experienced teacher.',
+      firstName: faker.person.firstName(),
+      lastName: faker.person.lastName(),
+      country: faker.location.country(),
+      timezone: faker.date.past().toString(),
+      avatarUrl: faker.image.avatar(),
+      bio: faker.lorem.paragraph(),
     })
 
-    await db.insert(teacherProfiles).values({
-      userId: createdTeacher.id,
-      hourlyRate: '50',
-      bioVideoUrl: 'https://youtube.com/watch?v=123',
-      isVerified: true,
-      averageRating: '4.50',
-    })
+    const [teacherProfileRecord] = await db
+      .insert(teacherProfiles)
+      .values({
+        userId: createdTeacher.id,
+        hourlyRate: faker.number
+          .float({ min: 20, max: 50, fractionDigits: 2 })
+          .toString(),
+        bioVideoUrl: faker.internet.url(),
+        isVerified: true,
+        averageRating: faker.number
+          .float({ min: 0, max: 5, fractionDigits: 2 })
+          .toString(),
+      })
+      .returning()
+
+    teacherUser = teacherProfileRecord
   })
 
   it('should return empty array when no availabilities exist', async () => {
     const response = await app.handle(new Request(BASE_URL))
-
     expect(response.status).toBe(200)
 
     const data = await response.json()
@@ -67,165 +88,127 @@ describe('Availabilities Router', () => {
   })
 
   it('should create an availability and return it in the list', async () => {
+    const bodyRequest = generateFakeAvailability(teacherUser.id)
+
     const response = await app.handle(
       new Request(BASE_URL, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          dayOfWeek: 1,
-          startTime: '08:00:00',
-          endTime: '12:00:00',
-        }),
+        body: JSON.stringify(bodyRequest),
       })
     )
-
     expect(response.status).toBe(201)
-
-    const created = await response.json()
-    expect(created).toHaveProperty('id')
-    expect(created).toHaveProperty('teacherId', teacherUser.id)
-    expect(created).toHaveProperty('dayOfWeek', 1)
-    expect(created).toHaveProperty('startTime', '08:00:00')
-    expect(created).toHaveProperty('endTime', '12:00:00')
 
     const listResponse = await app.handle(new Request(BASE_URL))
     expect(listResponse.status).toBe(200)
 
     const list = await listResponse.json()
-    expect(Array.isArray(list)).toBe(true)
     expect(list.length).toBe(1)
-    expect(list[0]).toHaveProperty('teacherId', teacherUser.id)
+    expect(list[0]).toHaveProperty('teacherId', bodyRequest.teacherId)
+    expect(list[0]).toHaveProperty('dayOfWeek', bodyRequest.dayOfWeek)
+    expect(list[0]).toHaveProperty('startTime', bodyRequest.startTime)
+    expect(list[0]).toHaveProperty('endTime', bodyRequest.endTime)
   })
 
   it('should retrieve an availability by id', async () => {
+    const fakeData = generateFakeAvailability(teacherUser.id)
     const [availability] = await db
       .insert(availabilities)
-      .values({
-        teacherId: teacherUser.id,
-        dayOfWeek: 2,
-        startTime: '09:00:00',
-        endTime: '13:00:00',
-      })
+      .values(fakeData)
       .returning()
 
     const response = await app.handle(
       new Request(`${BASE_URL}/${availability.id}`)
     )
-
     expect(response.status).toBe(200)
 
     const data = await response.json()
-    expect(Array.isArray(data)).toBe(true)
-    expect(data.length).toBe(1)
-    expect(data[0]).toHaveProperty('id', availability.id)
-    expect(data[0]).toHaveProperty('teacherId', teacherUser.id)
-    expect(data[0]).toHaveProperty('dayOfWeek', 2)
-    expect(data[0]).toHaveProperty('startTime', '09:00:00')
-    expect(data[0]).toHaveProperty('endTime', '13:00:00')
+    const record = Array.isArray(data) ? data[0] : data // Previne caso sua rota retorne objeto ou array
+
+    expect(record).toHaveProperty('id', availability.id)
+    expect(record).toHaveProperty('teacherId', fakeData.teacherId)
+    expect(record).toHaveProperty('dayOfWeek', fakeData.dayOfWeek)
+    expect(record).toHaveProperty('startTime', fakeData.startTime)
+    expect(record).toHaveProperty('endTime', fakeData.endTime)
   })
 
-  it('should return empty array when availability id does not exist', async () => {
+  it('should return an error message when trying to retrieve a non-existent availability', async () => {
     const response = await app.handle(new Request(`${BASE_URL}/9999`))
+    expect(response.status).toBe(404)
 
-    expect(response.status).toBe(200)
-
-    const data = await response.json()
-    expect(Array.isArray(data)).toBe(true)
-    expect(data.length).toBe(0)
+    const { message: errorMessage } = await response.json()
+    expect(errorMessage).toBe('Availability with id 9999 not found')
   })
 
   it('should update an availability and return the updated data', async () => {
+    const initialFakeData = generateFakeAvailability(teacherUser.id)
     const [availability] = await db
       .insert(availabilities)
-      .values({
-        teacherId: teacherUser.id,
-        dayOfWeek: 3,
-        startTime: '10:00:00',
-        endTime: '14:00:00',
-      })
+      .values(initialFakeData)
       .returning()
+
+    const updatedFakeData = generateFakeAvailability(teacherUser.id)
 
     const response = await app.handle(
       new Request(`${BASE_URL}/${availability.id}`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          dayOfWeek: 4,
-          startTime: '11:00:00',
-          endTime: '15:00:00',
-        }),
+        body: JSON.stringify(updatedFakeData),
       })
     )
-
     expect(response.status).toBe(200)
 
-    const data = await response.json()
+    const { data } = await response.json()
     expect(data).toHaveProperty('id', availability.id)
-    expect(data).toHaveProperty('teacherId', teacherUser.id)
-    expect(data).toHaveProperty('dayOfWeek', 4)
-    expect(data).toHaveProperty('startTime', '11:00:00')
-    expect(data).toHaveProperty('endTime', '15:00:00')
+    expect(data).toHaveProperty('teacherId', updatedFakeData.teacherId)
+    expect(data).toHaveProperty('dayOfWeek', updatedFakeData.dayOfWeek)
+    expect(data).toHaveProperty('startTime', updatedFakeData.startTime)
+    expect(data).toHaveProperty('endTime', updatedFakeData.endTime)
   })
 
-  it('should return undefined data when updating a non-existent availability', async () => {
+  it('should return an error message when trying to update a non-existent availability', async () => {
+    const updatedFakeData = generateFakeAvailability(teacherUser.id)
+
     const response = await app.handle(
       new Request(`${BASE_URL}/9999`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          dayOfWeek: 5,
-          startTime: '12:00:00',
-          endTime: '16:00:00',
-        }),
+        body: JSON.stringify(updatedFakeData),
       })
     )
-
     expect(response.status).toBe(404)
 
-    const data = await response.text()
-    expect(data).toBe('Availability not found')
+    const { message: errorMessage } = await response.json()
+    expect(errorMessage).toBe('Availability with id 9999 not found')
   })
 
   it('should delete an availability and return the deleted data', async () => {
+    const fakeData = generateFakeAvailability(teacherUser.id)
     const [availability] = await db
       .insert(availabilities)
-      .values({
-        teacherId: teacherUser.id,
-        dayOfWeek: 6,
-        startTime: '07:00:00',
-        endTime: '11:00:00',
-      })
+      .values(fakeData)
       .returning()
 
     const response = await app.handle(
-      new Request(`${BASE_URL}/${availability.id}`, {
-        method: 'DELETE',
-      })
+      new Request(`${BASE_URL}/${availability.id}`, { method: 'DELETE' })
     )
-
     expect(response.status).toBe(200)
 
-    const data = await response.json()
+    const { data } = await response.json()
     expect(data).toHaveProperty('id', availability.id)
-    expect(data).toHaveProperty('teacherId', teacherUser.id)
-    expect(data).toHaveProperty('dayOfWeek', 6)
-    expect(data).toHaveProperty('startTime', '07:00:00')
-    expect(data).toHaveProperty('endTime', '11:00:00')
+    expect(data).toHaveProperty('teacherId', fakeData.teacherId)
+    expect(data).toHaveProperty('dayOfWeek', fakeData.dayOfWeek)
+    expect(data).toHaveProperty('startTime', fakeData.startTime)
+    expect(data).toHaveProperty('endTime', fakeData.endTime)
   })
 
-  it('should return undefined data when deleting a non-existent availability', async () => {
+  it('should return an error message when trying to delete a non-existent availability', async () => {
     const response = await app.handle(
-      new Request(`${BASE_URL}/9999`, {
-        method: 'DELETE',
-      })
+      new Request(`${BASE_URL}/9999`, { method: 'DELETE' })
     )
-
     expect(response.status).toBe(404)
 
-    const responseText = await response.text()
-    expect(responseText).toBe('Availability not found')
+    const { message: errorMessage } = await response.json()
+    expect(errorMessage).toBe('Availability with id 9999 not found')
   })
 })

@@ -1,21 +1,31 @@
-import { Elysia, t } from 'elysia'
+import { Elysia, NotFoundError, t } from 'elysia'
 import db from '@/db/connection'
 import { availabilities } from '@/db/schema'
 import { eq } from 'drizzle-orm'
 
 const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
-  .get('', async () => db.select().from(availabilities))
+  .onError(({ code, status, params }) => {
+    if (code === 'NOT_FOUND') {
+      return status(404, {
+        message: `Availability with id ${params.id} not found`,
+      })
+    }
+  })
+
+  .get('', () => db.select().from(availabilities))
 
   .get(
     '/:id',
-    async ({ params: { id } }) => {
-      return db.select().from(availabilities).where(eq(availabilities.id, id))
+    async ({ params: { id }, status }) => {
+      const availability = await db.query.availabilities.findFirst({
+        where: (field, { eq }) => eq(field.id, id),
+      })
+      if (!availability) {
+        return status(404, { message: `Availability with id ${id} not found` })
+      }
+      return status(200, availability)
     },
-    {
-      params: t.Object({
-        id: t.Numeric(),
-      }),
-    }
+    { params: t.Object({ id: t.String() }) }
   )
 
   .post(
@@ -25,11 +35,14 @@ const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
         .insert(availabilities)
         .values(body)
         .returning()
-      return status(201, newAvailability)
+      return status(201, {
+        message: 'Availability created successfully',
+        data: newAvailability,
+      })
     },
     {
       body: t.Object({
-        teacherId: t.Number(),
+        teacherId: t.String(),
         dayOfWeek: t.Number(),
         startTime: t.String(),
         endTime: t.String(),
@@ -47,17 +60,20 @@ const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
         .returning()
 
       if (!updatedAvailability) {
-        return status(404, 'Availability not found')
+        throw new NotFoundError()
       }
 
-      return status(200, updatedAvailability)
+      return status(200, {
+        message: 'Availability updated successfully',
+        data: updatedAvailability,
+      })
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
       body: t.Object({
-        teacherId: t.Number(),
+        teacherId: t.String(),
         dayOfWeek: t.Number(),
         startTime: t.String(),
         endTime: t.String(),
@@ -74,14 +90,17 @@ const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
         .returning()
 
       if (!deletedAvailability) {
-        return status(404, 'Availability not found')
+        throw new NotFoundError()
       }
 
-      return status(200, deletedAvailability)
+      return status(200, {
+        message: 'Availability deleted successfully',
+        data: deletedAvailability,
+      })
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
     }
   )

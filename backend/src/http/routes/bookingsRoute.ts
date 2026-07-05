@@ -1,77 +1,100 @@
-import { Elysia, t } from 'elysia'
+import { Elysia, NotFoundError, t } from 'elysia'
 import { auth } from '@/http/auth'
 import db from '@/db/connection'
-import {
-  bookings,
-  profiles,
-  subjects,
-  teacherProfiles,
-  users,
-} from '@/db/schema'
-import { and, eq, gt, lt, or, sql } from 'drizzle-orm'
+import { bookings } from '@/db/schema'
+import { eq } from 'drizzle-orm'
+
+const bookingQueryConfig = {
+  columns: {
+    id: true,
+    startAt: true,
+    endAt: true,
+    status: true,
+  },
+  with: {
+    subject: {
+      columns: {
+        name: true,
+      },
+    },
+    teacher: {
+      with: {
+        profile: {
+          columns: {
+            firstName: true,
+            lastName: true,
+            avatarUrl: true,
+          },
+        },
+        teacherProfile: {
+          columns: {
+            isVerified: true,
+            averageRating: true,
+          },
+        },
+      },
+    },
+  },
+} as const
 
 const bookingsRoute = new Elysia({ prefix: '/bookings' })
   .use(auth)
+
   .get('', async ({ getCurrentUser, status }) => {
     const { userId } = await getCurrentUser()
 
-    const result = await db
-      .select({
-        id: bookings.id,
-        startAt: bookings.startAt,
-        endAt: bookings.endAt,
-        status: bookings.status,
-        name: subjects.name,
-        fullTeacherName: sql<string>`CONCAT(${profiles.firstName} || ' ' || ${profiles.lastName})`,
-        avatarUrl: profiles.avatarUrl,
-        isVerified: teacherProfiles.isVerified,
-        averageRating: teacherProfiles.averageRating,
-      })
-      .from(bookings)
-      .innerJoin(subjects, eq(bookings.subjectId, subjects.id))
-      .innerJoin(users, eq(bookings.teacherId, users.id))
-      .innerJoin(teacherProfiles, eq(users.id, teacherProfiles.userId))
-      .innerJoin(profiles, eq(users.id, profiles.userId))
-      .where(
-        or(
-          eq(bookings.studentId, Number(userId)),
-          eq(bookings.teacherId, Number(userId))
-        )
-      )
+    const result = await db.query.bookings.findMany({
+      ...bookingQueryConfig,
+      where: (bookings, { or, eq }) =>
+        or(eq(bookings.studentId, userId), eq(bookings.teacherId, userId)),
+    })
 
-    return status(200, { data: result })
+    const formattedResult = result.map((b) => ({
+      id: b.id,
+      startAt: b.startAt,
+      endAt: b.endAt,
+      status: b.status,
+      name: b.subject?.name,
+      fullTeacherName:
+        `${b.teacher?.profile?.firstName ?? ''} ${b.teacher?.profile?.lastName ?? ''}`.trim(),
+      avatarUrl: b.teacher?.profile?.avatarUrl,
+      isVerified: b.teacher?.teacherProfile?.isVerified,
+      averageRating: b.teacher?.teacherProfile?.averageRating,
+    }))
+
+    return status(200, { data: formattedResult })
   })
 
   .get(
     '/:id',
     async ({ params, status }) => {
-      const [result] = await db
-        .select({
-          startAt: bookings.startAt,
-          endAt: bookings.endAt,
-          status: bookings.status,
-          name: subjects.name,
-          fullTeacherName: sql<string>`CONCAT(${profiles.firstName} || ' ' || ${profiles.lastName})`,
-          avatarUrl: profiles.avatarUrl,
-          isVerified: teacherProfiles.isVerified,
-          averageRating: teacherProfiles.averageRating,
-        })
-        .from(bookings)
-        .innerJoin(subjects, eq(bookings.subjectId, subjects.id))
-        .innerJoin(users, eq(bookings.teacherId, users.id))
-        .innerJoin(teacherProfiles, eq(users.id, teacherProfiles.userId))
-        .innerJoin(profiles, eq(users.id, profiles.userId))
-        .where(eq(bookings.id, params.id))
+      const booking = await db.query.bookings.findFirst({
+        ...bookingQueryConfig,
+        where: (bookings, { eq }) => eq(bookings.id, params.id),
+      })
 
-      if (!result) {
-        return status(404, 'Booking not found')
+      if (!booking) {
+        throw new NotFoundError(`Booking with id ${params.id} not found`)
       }
 
-      return status(200, { data: result })
+      const formattedBooking = {
+        id: booking.id,
+        startAt: booking.startAt,
+        endAt: booking.endAt,
+        status: booking.status,
+        name: booking.subject?.name,
+        fullTeacherName:
+          `${booking.teacher?.profile?.firstName ?? ''} ${booking.teacher?.profile?.lastName ?? ''}`.trim(),
+        avatarUrl: booking.teacher?.profile?.avatarUrl,
+        isVerified: booking.teacher?.teacherProfile?.isVerified,
+        averageRating: booking.teacher?.teacherProfile?.averageRating,
+      }
+
+      return status(200, { data: formattedBooking })
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
     }
   )
@@ -84,11 +107,12 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
       const endAt = new Date(body.endAt)
 
       const existingBooking = await db.query.bookings.findFirst({
-        where: and(
-          eq(bookings.teacherId, body.teacherId),
-          lt(bookings.startAt, endAt),
-          gt(bookings.endAt, startAt)
-        ),
+        where: (bookings, { and, eq, lt, gt }) =>
+          and(
+            eq(bookings.teacherId, body.teacherId),
+            lt(bookings.startAt, endAt),
+            gt(bookings.endAt, startAt)
+          ),
       })
 
       if (existingBooking) {
@@ -99,7 +123,7 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
         .insert(bookings)
         .values({
           ...body,
-          studentId: Number(userId),
+          studentId: userId,
           startAt,
           endAt,
         })
@@ -109,8 +133,8 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
     },
     {
       body: t.Object({
-        teacherId: t.Number(),
-        subjectId: t.Number(),
+        teacherId: t.String(),
+        subjectId: t.String(),
         startAt: t.String(),
         endAt: t.String(),
       }),
@@ -125,12 +149,13 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
       const endAt = new Date(body.endAt)
 
       const existingBooking = await db.query.bookings.findFirst({
-        where: and(
-          eq(bookings.teacherId, body.teacherId),
-          lt(bookings.startAt, endAt),
-          gt(bookings.endAt, startAt),
-          sql`${bookings.id} <> ${params.id}`
-        ),
+        where: (bookings, { and, eq, lt, gt, ne }) =>
+          and(
+            eq(bookings.teacherId, body.teacherId),
+            lt(bookings.startAt, endAt),
+            gt(bookings.endAt, startAt),
+            ne(bookings.id, params.id)
+          ),
       })
 
       if (existingBooking) {
@@ -141,7 +166,7 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
         .update(bookings)
         .set({
           ...body,
-          studentId: Number(userId),
+          studentId: userId,
           startAt,
           endAt,
         })
@@ -149,18 +174,18 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
         .returning()
 
       if (!updatedBooking) {
-        return status(404, 'Booking not found')
+        throw new NotFoundError(`Booking with id ${params.id} not found`)
       }
 
       return status(200, { data: updatedBooking })
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
       body: t.Object({
-        teacherId: t.Number(),
-        subjectId: t.Number(),
+        teacherId: t.String(),
+        subjectId: t.String(),
         startAt: t.String(),
         endAt: t.String(),
       }),
@@ -176,14 +201,14 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
         .returning()
 
       if (!deletedBooking) {
-        return status(404, 'Booking not found')
+        throw new NotFoundError(`Booking with id ${params.id} not found`)
       }
 
       return status(200, { data: deletedBooking })
     },
     {
       params: t.Object({
-        id: t.Numeric(),
+        id: t.String(),
       }),
     }
   )
