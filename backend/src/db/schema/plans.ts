@@ -1,13 +1,14 @@
 import { boolean, pgEnum, pgTable, text, varchar } from 'drizzle-orm/pg-core'
 import { createId } from '@paralleldrive/cuid2'
+import { createSelectSchema } from 'drizzle-typebox'
 
-export const planCategoryEnum = pgEnum('plan_category', [
+const planCategoryEnum = pgEnum('plan_category', [
   'featured',
   'popular',
   'new',
 ])
 
-export const plans = pgTable('plans', {
+const plans = pgTable('plans', {
   id: text('id')
     .$defaultFn(() => createId())
     .primaryKey(),
@@ -17,3 +18,7 @@ export const plans = pgTable('plans', {
   price: varchar('price', { length: 255 }).notNull(),
   isActive: boolean('is_active').notNull().default(true),
 })
+
+const plansSelectSchema = createSelectSchema(plans)
+
+export { plans, planCategoryEnum, plansSelectSchema }

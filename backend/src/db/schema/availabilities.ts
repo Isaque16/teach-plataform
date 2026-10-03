@@ -3,7 +3,7 @@ import { relations } from 'drizzle-orm'
 import { teacherProfiles } from '@/db/schema/teachers'
 import { createId } from '@paralleldrive/cuid2'
 
-export const availabilities = pgTable('availabilities', {
+const availabilities = pgTable('availabilities', {
   id: text('id')
     .$defaultFn(() => createId())
     .primaryKey(),
@@ -15,9 +15,11 @@ export const availabilities = pgTable('availabilities', {
   endTime: time('end_time').notNull(),
 })
 
-export const availabilitiesRelations = relations(availabilities, ({ one }) => ({
+const availabilitiesRelations = relations(availabilities, ({ one }) => ({
   teacherProfile: one(teacherProfiles, {
     fields: [availabilities.teacherId],
     references: [teacherProfiles.id],
   }),
 }))
+
+export { availabilities, availabilitiesRelations }

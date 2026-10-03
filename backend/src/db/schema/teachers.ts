@@ -6,7 +6,7 @@ import { subjects } from './subjects'
 import { availabilities } from '@/db/schema/availabilities'
 import { createId } from '@paralleldrive/cuid2'
 
-export const teacherProfiles = pgTable('teacher_profiles', {
+const teacherProfiles = pgTable('teacher_profiles', {
   id: text('id')
     .$defaultFn(() => createId())
     .primaryKey(),
@@ -22,7 +22,7 @@ export const teacherProfiles = pgTable('teacher_profiles', {
   ),
 })
 
-export const teacherSubjects = pgTable(
+const teacherSubjects = pgTable(
   'teacher_subjects',
   {
     teacherId: text('teacher_id')
@@ -35,7 +35,7 @@ export const teacherSubjects = pgTable(
   (t) => [index('pk').on(t.teacherId, t.subjectId)]
 )
 
-export const teacherProfilesRelations = relations(
+const teacherProfilesRelations = relations(
   teacherProfiles,
   ({ one, many }) => ({
     user: one(users, {
@@ -48,7 +48,7 @@ export const teacherProfilesRelations = relations(
   })
 )
 
-export const teacherSubjectsRelations = relations(
+const teacherSubjectsRelations = relations(
   teacherSubjects,
   ({ one }) => ({
     teacherProfile: one(teacherProfiles, {
@@ -61,3 +61,10 @@ export const teacherSubjectsRelations = relations(
     }),
   })
 )
+
+export {
+  teacherProfiles,
+  teacherSubjects,
+  teacherProfilesRelations,
+  teacherSubjectsRelations,
+}
