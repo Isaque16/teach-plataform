@@ -1,15 +1,16 @@
 import 'dotenv'
 import { Elysia } from 'elysia'
 import teacherRoute from './routes/teachersRoute'
-import bookingRoute from '@/http/routes/bookingsRoute'
-import subjectRoute from '@/http/routes/subjectRoute'
-import availabilitiesRoute from '@/http/routes/availabilitiesRoute'
-import authenticateFromLink from '@/http/routes/authenticateFromLink'
-import userProfilesRoute from '@/http/routes/userProfilesRoute'
-import plansRoute from '@/http/routes/plansRoute'
-import { getProfile } from '@/http/routes/getProfile'
-import { signOut } from '@/http/routes/signOut'
-import { sendAuthLink } from '@/http/routes/sendAuthLink'
+import bookingRoute from './routes/bookingsRoute'
+import subjectRoute from './routes/subjectRoute'
+import availabilitiesRoute from './routes/availabilitiesRoute'
+import authenticateFromLink from './routes/authenticateFromLink'
+import userProfilesRoute from './routes/userProfilesRoute'
+import plansRoute from './routes/plansRoute'
+import { getProfile } from './routes/getProfile'
+import { signOut } from './routes/signOut'
+import { sendAuthLink } from './routes/sendAuthLink'
+import reviewRoute from './routes/reviewRoute'
 
 const app = new Elysia({ prefix: '/api' })
   .use(plansRoute)
@@ -22,6 +23,7 @@ const app = new Elysia({ prefix: '/api' })
   .use(bookingRoute)
   .use(subjectRoute)
   .use(availabilitiesRoute)
+  .use(reviewRoute)
   .onError(({ code, status, error }) => {
     switch (code) {
       case 'VALIDATION': {
@@ -40,3 +42,4 @@ const app = new Elysia({ prefix: '/api' })
   .listen(3333)
 
 export default app
+export type App = typeof app

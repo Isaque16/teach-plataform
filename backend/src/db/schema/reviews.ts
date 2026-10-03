@@ -5,8 +5,9 @@ import { relations } from 'drizzle-orm'
 import { teacherProfiles } from './teachers'
 import { profiles } from './profiles'
 import { createId } from '@paralleldrive/cuid2'
+import { createSelectSchema, createInsertSchema } from 'drizzle-typebox'
 
-export const reviews = pgTable('reviews', {
+const reviews = pgTable('reviews', {
   id: text('id')
     .$defaultFn(() => createId())
     .primaryKey(),
@@ -25,7 +26,10 @@ export const reviews = pgTable('reviews', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
 
-export const reviewsRelations = relations(reviews, ({ one }) => ({
+const reviewsSelectSchema = createSelectSchema(reviews)
+const reviewsInsertSchema = createInsertSchema(reviews)
+
+const reviewsRelations = relations(reviews, ({ one }) => ({
   teacher: one(teacherProfiles, {
     fields: [reviews.teacherId],
     references: [teacherProfiles.userId],
@@ -35,3 +39,5 @@ export const reviewsRelations = relations(reviews, ({ one }) => ({
     references: [profiles.userId],
   }),
 }))
+
+export { reviews, reviewsRelations, reviewsSelectSchema, reviewsInsertSchema }

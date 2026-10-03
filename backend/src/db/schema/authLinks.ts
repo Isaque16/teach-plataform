@@ -1,8 +1,9 @@
 import { pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { createId } from '@paralleldrive/cuid2'
 import { users } from '.'
+import { createInsertSchema } from 'drizzle-typebox'
 
-export const authLinks = pgTable('auth_links', {
+const authLinks = pgTable('auth_links', {
   id: text('id')
     .$defaultFn(() => createId())
     .primaryKey(),
@@ -12,3 +13,7 @@ export const authLinks = pgTable('auth_links', {
     .notNull(),
   createdAt: timestamp('created_at').defaultNow(),
 })
+
+const authLinksInsertSchema = createInsertSchema(authLinks)
+
+export { authLinks, authLinksInsertSchema }

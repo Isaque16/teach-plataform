@@ -3,10 +3,11 @@ import { relations } from 'drizzle-orm'
 import { profiles } from './profiles'
 import { teacherProfiles } from './teachers'
 import { createId } from '@paralleldrive/cuid2'
+import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-typebox'
 
-export const roleEnum = pgEnum('user_role', ['student', 'teacher', 'admin'])
+const roleEnum = pgEnum('user_role', ['student', 'teacher', 'admin'])
 
-export const users = pgTable('users', {
+const users = pgTable('users', {
   id: text('id')
     .$defaultFn(() => createId())
     .primaryKey(),
@@ -15,10 +16,16 @@ export const users = pgTable('users', {
   createdAt: timestamp('created_at').defaultNow().notNull(),
 })
 
-export const usersRelations = relations(users, ({ one }) => ({
+const usersSelectSchema = createSelectSchema(users)
+const userInsertSchema = createInsertSchema(users)
+const userUpdateSchema = createUpdateSchema(users)
+
+const usersRelations = relations(users, ({ one }) => ({
   profile: one(profiles, { fields: [users.id], references: [profiles.userId] }),
   teacherProfile: one(teacherProfiles, {
     fields: [users.id],
     references: [teacherProfiles.userId],
   }),
 }))
+
+export { users, roleEnum, usersRelations, usersSelectSchema, userInsertSchema, userUpdateSchema }

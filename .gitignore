@@ -3,6 +3,8 @@ backend/.env
 
 # frontend
 frontend/.env
+frontend/dist
+frontend/node_modules
 
 node_modules
 .env

@@ -2,6 +2,7 @@ import { Elysia, NotFoundError, t } from 'elysia'
 import db from '@/db/connection'
 import { eq } from 'drizzle-orm'
 import { teacherProfiles } from '@/db/schema'
+import { buildCursorResponse, getCursorPagination } from '@/http/pagination'
 
 const teachersRoute = new Elysia({ prefix: '/teachers' })
   .onError(({ code, status, params }) => {
@@ -12,7 +13,8 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
 
   .get(
     '',
-    async ({ query: { subject, maxPrice } }) => {
+    async ({ query: { cursor, subject, maxPrice } }) => {
+      const pagination = getCursorPagination(cursor, teacherProfiles.id)
       let targetSubjectId: string | undefined = undefined
 
       if (subject) {
@@ -21,12 +23,15 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
           columns: { id: true },
         })
 
-        if (!foundSubject) return []
+        if (!foundSubject) {
+          return buildCursorResponse([])
+        }
 
         targetSubjectId = foundSubject.id
       }
 
       const teachers = await db.query.teacherProfiles.findMany({
+        ...pagination,
         where: (teacher, { and, lte }) => {
           const conditions = []
           if (maxPrice)
@@ -50,7 +55,7 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         ? teachers.filter((t) => t.subjects.length > 0)
         : teachers
 
-      return filteredTeachers.map((t) => ({
+      const result = filteredTeachers.map((t) => ({
         id: t.id,
         userId: t.userId,
         firstName: t.user.profile?.firstName,
@@ -61,9 +66,13 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         averageRating: t.averageRating,
         availabilities: t.availabilities,
       }))
+
+      return buildCursorResponse(result)
     },
     {
       query: t.Object({
+        limit: t.Numeric({ default: 10, minimum: 1, maximum: 100 }),
+        cursor: t.Optional(t.Numeric()),
         subject: t.Optional(t.String()),
         maxPrice: t.Optional(t.Numeric()),
       }),
