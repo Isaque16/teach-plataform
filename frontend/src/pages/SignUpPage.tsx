@@ -1,4 +1,28 @@
+import { useState } from 'react'
+import { api } from '@/eden/client'
+import { useNavigate } from 'react-router-dom'
+
 export default function SignUpPage() {
+  const [email, setEmail] = useState('')
+  const [loading, setLoading] = useState(false)
+  const navigate = useNavigate()
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    setLoading(true)
+
+    try {
+      await api.sendAuthLink.post({ email })
+      alert('Check your email for the authentication link.')
+      navigate('/verify-email')
+    } catch (error) {
+      console.error(error)
+      alert('Failed to send authentication link. Please try again.')
+    } finally {
+      setLoading(false)
+    }
+  }
+
   return (
     <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-gray-50">
       <div className="w-full max-w-md bg-white rounded-lg shadow-md p-8">
@@ -6,41 +30,25 @@ export default function SignUpPage() {
           Create Account
         </h1>
         
-        <form className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label htmlFor="email" className="block text-sm font-semibold mb-2">Email</label>
             <input
               id="email"
               type="email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
               className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-strong"
               placeholder="your@email.com"
             />
           </div>
 
-          <div>
-            <label htmlFor="password" className="block text-sm font-semibold mb-2">Password</label>
-            <input
-              id="password"
-              type="password"
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-strong"
-              placeholder="••••••••"
-            />
-          </div>
-
-          <div>
-            <label htmlFor="accountType" className="block text-sm font-semibold mb-2">Account Type</label>
-            <select id="accountType" className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-strong">
-              <option value="">Select...</option>
-              <option value="student">Student</option>
-              <option value="teacher">Teacher</option>
-            </select>
-          </div>
-
           <button
             type="submit"
+            disabled={loading}
             className="w-full py-3 px-4 rounded-lg bg-orange-strong hover:bg-orange-700 text-white font-semibold transition-colors duration-300 mt-6"
           >
-            Create Account
+            {loading ? 'Sending...' : 'Create Account'}
           </button>
         </form>
 
@@ -54,4 +62,3 @@ export default function SignUpPage() {
     </div>
   )
 }
-
