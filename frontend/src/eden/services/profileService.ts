@@ -1,5 +1,5 @@
-import eden from './client'
-import { getTeacherById } from './teacherService'
+import eden from '../client.ts'
+import { getTeacherById } from './teacherService.ts'
 
 export async function getProfile() {
   const { data, error } = await eden.api.profile.get()

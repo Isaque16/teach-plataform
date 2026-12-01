@@ -1,7 +1,7 @@
 import { CalendarClock, Check, Clock3, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import type { Booking } from '~/eden/bookingService'
+import type { Booking } from '~/eden/services/bookingService.ts'
 
 function formatBookingDate(startAt: string | Date, endAt: string | Date) {
   const start = new Date(startAt)

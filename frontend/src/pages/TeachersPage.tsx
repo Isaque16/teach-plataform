@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
-import { getSubjects } from '~/eden/profileService'
+import { getSubjects } from '~/eden/services/profileService.ts'
 import {
   getTeachers,
   type TeacherSearchFilters,
   type TeacherSearchResult,
-} from '~/eden/teacherService'
+} from '~/eden/services/teacherService.ts'
 import TeacherCard from '~/features/teachers/components/TeacherCard'
 
 type SortOrder = 'rating' | 'price'

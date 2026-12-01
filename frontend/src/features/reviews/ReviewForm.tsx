@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Star } from 'lucide-react'
 
-import type { Booking } from '~/eden/bookingService'
+import type { Booking } from '~/eden/services/bookingService.ts'
 
 const fieldClass =
   'w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-dark-blue outline-none transition focus:border-orange-strong focus:ring-2 focus:ring-orange-strong/20'

@@ -7,15 +7,15 @@ import {
 import { Star } from 'lucide-react'
 import { Link, useParams } from 'react-router-dom'
 import { useAuth } from '~/features/auth/AuthContext'
-import { getApiErrorMessage } from '~/eden/authService'
-import { getBookingsPage } from '~/eden/bookingService'
-import { createReview } from '~/eden/reviewService'
+import { getApiErrorMessage } from '~/eden/services/authService.ts'
+import { getBookingsPage } from '~/eden/services/bookingService.ts'
+import { createReview } from '~/eden/services/reviewService.ts'
 import ReviewForm from '~/features/reviews/ReviewForm'
 import ReviewsList from '~/features/reviews/ReviewsList'
 import {
   getTeacherById,
   getTeacherReviewPage,
-} from '~/eden/teacherService'
+} from '~/eden/services/teacherService.ts'
 
 const BookingCalendar = lazy(
   () => import('~/features/bookings/BookingCalendar')

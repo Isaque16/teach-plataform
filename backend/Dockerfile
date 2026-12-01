@@ -8,6 +8,6 @@ RUN bun install
 
 COPY . .
 
-EXPOSE 3001
+EXPOSE 3333
 
 CMD ["bun", "--watch", "src/http/server.ts"]

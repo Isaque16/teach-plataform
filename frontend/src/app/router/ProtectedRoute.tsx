@@ -4,7 +4,7 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '~/features/auth/AuthContext'
 import ErrorMessage from '~/shared/components/ErrorMessage'
 import LoadingSpinner from '~/shared/components/LoadingSpinner'
-import type { AuthUser } from '~/eden/authService'
+import type { AuthUser } from '~/eden/services/authService.ts'
 
 type ProtectedRouteProps = {
   children: ReactNode

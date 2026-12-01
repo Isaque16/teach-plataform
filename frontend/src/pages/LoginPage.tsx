@@ -3,7 +3,7 @@ import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { LoaderCircle, Mail } from 'lucide-react'
 
 import AuthPageShell from '~/features/auth/AuthPageShell'
-import { getApiErrorMessage, requestAuthLink } from '~/eden/authService'
+import { getApiErrorMessage, requestAuthLink } from '~/eden/services/authService.ts'
 import ErrorMessage from '~/shared/components/ErrorMessage'
 
 export default function LoginPage() {

@@ -1,4 +1,4 @@
-import eden from '~/eden/index.ts'
+import eden from '~/eden'
 
 export type TeacherSearchFilters = {
   subject?: string

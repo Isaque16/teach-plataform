@@ -1,6 +1,6 @@
 import { Star } from 'lucide-react'
 
-import type { TeacherReview } from '~/eden/teacherService'
+import type { TeacherReview } from '~/eden/services/teacherService.ts'
 
 type ReviewsListProps = {
   reviews: TeacherReview[]

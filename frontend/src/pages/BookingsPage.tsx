@@ -3,12 +3,12 @@ import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 
 import BookingCard from '~/features/bookings/BookingCard'
-import { getApiErrorMessage } from '~/eden/authService'
+import { getApiErrorMessage } from '~/eden/services/authService.ts'
 import {
   cancelBooking,
   confirmBooking,
   getBookingsPage,
-} from '~/eden/bookingService'
+} from '~/eden/services/bookingService.ts'
 
 type BookingRole = 'student' | 'teacher'
 type BookingStatus = 'upcoming' | 'completed' | 'cancelled'

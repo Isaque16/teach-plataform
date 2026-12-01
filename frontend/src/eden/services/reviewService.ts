@@ -1,4 +1,4 @@
-import eden from './client'
+import eden from '../client.ts'
 
 export async function createReview(input: {
   targetUserId: string

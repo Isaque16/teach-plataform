@@ -52,7 +52,10 @@ const app = new Elysia({ prefix: '/api' })
       }
     }
   })
-  .listen(3333)
+
+if (import.meta.main) {
+  app.listen(3333)
+}
 
 export default app
 export type App = typeof app

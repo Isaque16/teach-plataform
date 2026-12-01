@@ -1,6 +1,6 @@
 import { Link } from 'react-router-dom'
 import { Star } from 'lucide-react'
-import type { TeacherSearchResult } from '~/eden/teacherService'
+import type { TeacherSearchResult } from '~/eden/services/teacherService.ts'
 
 export default function TeacherCard({
   teacher,

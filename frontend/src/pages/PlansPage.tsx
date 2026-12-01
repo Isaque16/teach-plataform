@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { Check, Crown } from 'lucide-react'
 import { Link } from 'react-router-dom'
 
-import { getProfile, getPlans } from '~/eden/profileService'
+import { getProfile, getPlans } from '~/eden/services/profileService.ts'
 import { useAuth } from '~/features/auth/AuthContext'
 import PlanUpgradeDialog, {
   type LessonPlan,

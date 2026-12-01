@@ -11,8 +11,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '~/components/ui/dialog'
-import { updateStudentPlan } from '~/eden/profileService'
-import { getApiErrorMessage } from '~/eden/authService'
+import { updateStudentPlan } from '~/eden/services/profileService.ts'
+import { getApiErrorMessage } from '~/eden/services/authService.ts'
 import { useToast } from '~/features/ui/useToast'
 import { formatPlanPrice } from './formatPlanPrice'
 

@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 
-import { getApiErrorMessage, type AuthUser } from '~/eden/authService'
+import { getApiErrorMessage, type AuthUser } from '~/eden/services/authService.ts'
 import { useToast } from '~/features/ui/useToast'
 import ErrorMessage from '~/shared/components/ErrorMessage'
 import LoadingSpinner from '~/shared/components/LoadingSpinner'
@@ -13,7 +13,7 @@ import {
   getReviews,
   updateStudentPlan,
   updateStudentProfile,
-} from '~/eden/profileService'
+} from '~/eden/services/profileService.ts'
 
 type ProfileData = Awaited<ReturnType<typeof getProfile>>
 type PlansData = Awaited<ReturnType<typeof getPlans>>

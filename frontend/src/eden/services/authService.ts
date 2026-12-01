@@ -1,4 +1,4 @@
-import eden, { setSessionToken } from './client'
+import eden, { setSessionToken } from '../client.ts'
 
 export type AccountType = 'student' | 'teacher'
 export type AuthUser = {

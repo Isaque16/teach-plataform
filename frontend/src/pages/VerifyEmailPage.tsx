@@ -14,7 +14,7 @@ import {
   getApiErrorMessage,
   requestAuthLink,
   type AccountType,
-} from '~/eden/authService'
+} from '~/eden/services/authService.ts'
 import ErrorMessage from '~/shared/components/ErrorMessage'
 
 type VerifyLocationState = {

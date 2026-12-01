@@ -14,7 +14,7 @@ import {
   getCurrentUser,
   signOutRequest,
   type AuthUser,
-} from '~/eden/authService'
+} from '~/eden/services/authService.ts'
 import { setSessionToken } from '~/eden/client'
 
 type AuthContextValue = {

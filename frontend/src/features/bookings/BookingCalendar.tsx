@@ -14,11 +14,11 @@ import {
   DialogTitle,
 } from '~/components/ui/dialog'
 import { useAuth } from '~/features/auth/AuthContext'
-import { getApiErrorMessage } from '~/eden/authService'
+import { getApiErrorMessage } from '~/eden/services/authService.ts'
 import {
   createLessonBooking,
   getTeacherAvailability,
-} from '~/eden/teacherService'
+} from '~/eden/services/teacherService.ts'
 
 type BookingCalendarProps = {
   teacherId: string
