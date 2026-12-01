@@ -1,5 +1,7 @@
 import 'dotenv'
 import { Elysia } from 'elysia'
+import { cors } from '@elysiajs/cors'
+import { env } from '@/env'
 import teacherRoute from './routes/teachersRoute'
 import bookingRoute from './routes/bookingsRoute'
 import subjectRoute from './routes/subjectRoute'
@@ -12,7 +14,18 @@ import { signOut } from './routes/signOut'
 import { sendAuthLink } from './routes/sendAuthLink'
 import reviewRoute from './routes/reviewRoute'
 
+const allowedOrigins = new Set([new URL(env.FRONTEND_URL).origin])
+if (env.NODE_ENV === 'development') {
+  allowedOrigins.add('http://localhost:8080')
+}
+
 const app = new Elysia({ prefix: '/api' })
+  .use(
+    cors({
+      origin: [...allowedOrigins],
+      credentials: true,
+    })
+  )
   .use(plansRoute)
   .use(authenticateFromLink)
   .use(sendAuthLink)

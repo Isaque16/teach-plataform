@@ -1,65 +1,165 @@
-import { useState } from 'react'
-import eden from '../eden'
-import { useNavigate } from 'react-router-dom'
+import { useState, type FormEvent } from 'react'
+import { Link, useNavigate } from 'react-router-dom'
+import { BookOpen, GraduationCap, LoaderCircle, Mail } from 'lucide-react'
+
+import AuthPageShell from '~/features/auth/AuthPageShell'
+import {
+  getApiErrorMessage,
+  requestAuthLink,
+  type AccountType,
+} from '~/eden/authService'
+
+const accountTypes: {
+  value: AccountType
+  title: string
+  description: string
+  Icon: typeof GraduationCap
+}[] = [
+  {
+    value: 'student',
+    title: 'Student',
+    description: 'Find teachers and book lessons',
+    Icon: GraduationCap,
+  },
+  {
+    value: 'teacher',
+    title: 'Teacher',
+    description: 'Share your knowledge with learners',
+    Icon: BookOpen,
+  },
+]
 
 export default function SignUpPage() {
   const [email, setEmail] = useState('')
+  const [accountType, setAccountType] = useState<AccountType>('student')
   const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const navigate = useNavigate()
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
     setLoading(true)
 
     try {
-      const { error } = await eden.api['send-auth-link'].post({ email })
-      if (error) throw error
-      alert('Check your email for the authentication link.')
-      navigate('/verify-email')
-    } catch (error) {
-      console.error(error)
-      alert('Failed to send authentication link. Please try again.')
+      await requestAuthLink(email, accountType)
+      navigate('/verify-email', {
+        state: { email, accountType },
+      })
+    } catch (cause) {
+      setError(
+        getApiErrorMessage(
+          cause,
+          'We could not send your sign-in link. Please try again.'
+        )
+      )
     } finally {
       setLoading(false)
     }
   }
 
   return (
-    <div className="min-h-screen flex flex-col justify-center items-center p-4 bg-gray-50">
-      <div className="w-full max-w-md bg-white rounded-lg shadow-md p-8">
-        <h1 className="text-3xl font-bold text-center mb-8">
-          Create Account
-        </h1>
-        
-        <form onSubmit={handleSubmit} className="space-y-4">
-          <div>
-            <label htmlFor="email" className="block text-sm font-semibold mb-2">Email</label>
+    <AuthPageShell
+      eyebrow="Join the learning community"
+      title="Create your account"
+      description="Tell us how you’ll use Teach, then we’ll email you a secure sign-in link."
+    >
+      <form className="space-y-6" onSubmit={handleSubmit}>
+        <fieldset>
+          <legend className="mb-3 text-sm font-semibold text-dark-blue">
+            I want to join as a
+          </legend>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {accountTypes.map(({ value, title, description, Icon }) => (
+              <label
+                key={value}
+                className={`flex cursor-pointer gap-3 rounded-2xl border p-4 transition-colors ${
+                  accountType === value
+                    ? 'border-orange-strong bg-orange-50 ring-1 ring-orange-strong'
+                    : 'border-slate-200 hover:border-orange-light'
+                }`}
+              >
+                <input
+                  className="sr-only"
+                  type="radio"
+                  name="accountType"
+                  value={value}
+                  checked={accountType === value}
+                  onChange={() => setAccountType(value)}
+                />
+                <Icon
+                  aria-hidden="true"
+                  className="mt-0.5 size-5 shrink-0 text-orange-strong"
+                />
+                <span>
+                  <span className="block font-semibold text-dark-blue">
+                    {title}
+                  </span>
+                  <span className="mt-1 block text-sm leading-5 text-blue-gray">
+                    {description}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <div>
+          <label
+            htmlFor="signup-email"
+            className="mb-2 block text-sm font-semibold text-dark-blue"
+          >
+            Email address
+          </label>
+          <div className="relative">
+            <Mail
+              aria-hidden="true"
+              className="absolute left-4 top-1/2 size-5 -translate-y-1/2 text-blue-gray"
+            />
             <input
-              id="email"
+              id="signup-email"
               type="email"
+              autoComplete="email"
+              required
+              maxLength={255}
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-orange-strong"
-              placeholder="your@email.com"
+              onChange={(event) => setEmail(event.target.value)}
+              className="w-full rounded-xl border border-slate-300 py-3 pl-12 pr-4 text-dark-blue outline-none transition focus:border-orange-strong focus:ring-2 focus:ring-orange-strong/20"
+              placeholder="you@example.com"
             />
           </div>
+        </div>
 
-          <button
-            type="submit"
-            disabled={loading}
-            className="w-full py-3 px-4 rounded-lg bg-orange-strong hover:bg-orange-700 text-white font-semibold transition-colors duration-300 mt-6"
+        {error && (
+          <p
+            role="alert"
+            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
-            {loading ? 'Sending...' : 'Create Account'}
-          </button>
-        </form>
+            {error}
+          </p>
+        )}
 
-        <p className="text-center mt-6 text-gray-600">
-          Already have an account?{' '}
-          <a href="/login" className="text-sky-600 hover:text-sky-700 font-semibold">
-            Sign in
-          </a>
-        </p>
-      </div>
-    </div>
+        <button
+          type="submit"
+          disabled={loading}
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-strong px-5 py-3.5 font-semibold text-white transition hover:bg-orange-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-orange-strong disabled:cursor-not-allowed disabled:opacity-70"
+        >
+          {loading && (
+            <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
+          )}
+          {loading ? 'Sending your link…' : 'Create account'}
+        </button>
+      </form>
+
+      <p className="mt-7 text-center text-sm text-blue-gray">
+        Already have an account?{' '}
+        <Link
+          to="/login"
+          className="font-semibold text-sky-700 hover:text-sky-800"
+        >
+          Sign in
+        </Link>
+      </p>
+    </AuthPageShell>
   )
 }

@@ -13,25 +13,17 @@ Conectar as páginas do frontend com os endpoints reais do backend ElysiaJS.
 O projeto já tem `@elysia/eden` instalado. Use para type-safe API calls:
 
 ```typescript
-import { treaty } from "@elysia/eden"
-import type { App } from "~/eden/index" // Importar type do servidor
+import { treaty } from '@elysia/eden'
+import type { App } from '~/eden/index' // Importar type do servidor
 
-const client = treaty("http://localhost:3333/api")
+const client = treaty('http://localhost:3333/api')
 ```
 
 ### Arquivo de Configuração Recomendado
 
-**`src/eden/client.ts`:**
-```typescript
-import { treaty } from "@elysia/eden"
-import type { App } from "../../../backend/src/http/server"
+O cliente está implementado em `frontend/src/eden/client.ts`. Ele usa `VITE_API_BASE_URL` (padrão `http://localhost:3333/api`), importa o tipo `App` do backend e envia cookies com `credentials: 'include'`. O token de sessão retornado pela API é mantido somente em memória para o header `Authorization`; não use `localStorage` ou `sessionStorage`.
 
-export const api = treaty<App>("http://localhost:3333/api", {
-  fetch: {
-    credentials: "include", // Para enviar cookies de auth
-  }
-})
-```
+Para chamadas com credenciais entre origens, o backend habilita CORS apenas para a origem configurada em `FRONTEND_URL` e permite credenciais. Em produção, configure `FRONTEND_URL` para a origem exata do frontend, sirva a API por HTTPS e mantenha frontend e API no mesmo site para que o cookie `SameSite=Lax` possa restaurar a sessão.
 
 ---
 
@@ -39,30 +31,31 @@ export const api = treaty<App>("http://localhost:3333/api", {
 
 ### 1. **HomePage** - Dados Dinâmicos
 
-#### Seção "Statistics" 
+#### Seção "Statistics"
+
 Fetch de dados agregados (pode criar endpoint customizado ou usar dados estáticos):
 
 ```typescript
 // src/features/home/sections/statics/index.tsx
-import { useQuery } from "@tanstack/react-query"
-import { api } from "~/eden/client"
+import { useQuery } from '@tanstack/react-query'
+import { api } from '~/eden/client'
 
 export default function Statistics() {
   const { data } = useQuery({
-    queryKey: ["statistics"],
+    queryKey: ['statistics'],
     queryFn: async () => {
       // Opção 1: Criar endpoint customizado
-      const res = await fetch("http://localhost:3333/api/statistics")
+      const res = await fetch('http://localhost:3333/api/statistics')
       return res.json()
     },
     // Fallback com dados estáticos
     initialData: {
-      countries: "150+",
-      teachers: "500+",
-      students: "10k+"
-    }
+      countries: '150+',
+      teachers: '500+',
+      students: '10k+',
+    },
   })
-  
+
   // Renderizar com dados
 }
 ```
@@ -123,6 +116,7 @@ export default function TeachersPage() {
 ```
 
 **Endpoint Backend Usado**:
+
 - `GET /api/teachers?subject=javascript&maxPrice=100&minRating=4&limit=10&cursor=...`
 - Cursor usa o `meta.nextCursor` da resposta; a resposta inclui rating, contagem de reviews e subjects.
 - `GET /api/subjects` retorna subjects com contagem de professores, ordenados por popularidade e com cache HTTP de 1 hora.
@@ -132,7 +126,7 @@ export default function TeachersPage() {
 
 ### 3. **SignUpPage** - Autenticação
 
-**Status**: 📝 Necessário implementar
+**Status**: ✅ Implementada com solicitação de link por email e escolha de perfil
 
 ```typescript
 // src/pages/SignUpPage.tsx
@@ -195,6 +189,7 @@ export default function SignUpPage() {
 ```
 
 **Endpoints Utilizados**:
+
 - `POST /api/send-auth-link` - Enviar link de autenticação
 - `POST /api/authenticate-from-link` - Confirmar autenticação via link no email
 
@@ -202,7 +197,7 @@ export default function SignUpPage() {
 
 ### 4. **LoginPage** - Autenticação Existente
 
-**Status**: 📝 Necessário criar página
+**Status**: ✅ Implementada com autenticação por link de email
 
 ```typescript
 // src/pages/LoginPage.tsx
@@ -289,56 +284,27 @@ export default function PlansPage() {
 ```
 
 **Endpoint Backend Usado**:
+
 - `GET /api/plans`
 
 ---
 
-### 6. **Página de Perfil do Usuário** (A Criar)
+### 6. **Páginas de Perfil** (Implementadas)
 
-```typescript
-// src/pages/UserProfilePage.tsx
-import { useQuery } from "@tanstack/react-query"
-import { api } from "~/eden/client"
+`frontend/src/pages/ProfilePage.tsx` protege `/profile` e direciona o usuário autenticado para a interface de aluno ou professor conforme o papel da conta.
 
-export default function UserProfilePage() {
-  const { data: profile } = useQuery({
-    queryKey: ["profile"],
-    queryFn: async () => {
-      const response = await api.profile.get()
-      return response.data
-    }
-  })
+- Alunos editam nome, bio, avatar, país e timezone; escolhem ou alteram o plano, consultam aulas e avaliações recebidas.
+- Professores editam perfil, valor por hora e matérias; gerenciam disponibilidades semanais e consultam estatísticas, aulas e avaliações.
+- As alterações usam os endpoints Eden tipados em `frontend/src/eden/profileService.ts`.
+- Criar, editar ou excluir disponibilidades exige sessão de professor e valida a propriedade do perfil.
 
-  const { data: bookings } = useQuery({
-    queryKey: ["user-bookings"],
-    queryFn: async () => {
-      const response = await api.bookings.get()
-      return response.data
-    }
-  })
+**Endpoints utilizados**:
 
-  return (
-    <div>
-      <h1>{profile?.profile?.name}</h1>
-      <p>{profile?.email}</p>
-      
-      <section>
-        <h2>Suas Aulas Agendadas</h2>
-        {bookings?.map((booking) => (
-          <div key={booking.id}>
-            <p>Professor: {booking.teacher?.name}</p>
-            <p>Data: {new Date(booking.scheduledAt).toLocaleDateString()}</p>
-          </div>
-        ))}
-      </section>
-    </div>
-  )
-}
-```
-
-**Endpoints Utilizados**:
-- `GET /api/profile` - Dados do usuário
-- `GET /api/bookings` - Aulas agendadas do usuário
+- `GET /api/profile`, `POST /api/profile`, `PUT /api/profile`
+- `GET /api/plans`, `PUT /api/students/:id/plan`
+- `GET /api/subjects`, `GET /api/bookings`, `GET /api/reviews`
+- `POST /api/teachers`, `PUT /api/teachers`, `GET /api/teachers/:id`
+- `POST /api/availabilities`, `PUT /api/availabilities/:id`, `DELETE /api/availabilities/:id`
 
 ---
 
@@ -351,86 +317,15 @@ export default function UserProfilePage() {
 3. **Backend envia email** com link contendo token
 4. **Usuário clica no link** (no email)
 5. **Link leva para** `/verify-email?token=XXX`
-6. **Frontend chama** `POST /api/authenticate-from-link?token=XXX`
-7. **Backend retorna JWT** token
-8. **Frontend armazena token** em localStorage/sessionStorage
-9. **Token é enviado** em headers `Authorization: Bearer <token>` para requests subsequentes
+6. **Frontend chama** `POST /api/authenticate-from-link` com `{ "token": "XXX" }`
+7. **Backend retorna o JWT** e define também um cookie de sessão `HttpOnly`
+8. **Frontend mantém o JWT em memória** para chamadas autenticadas nesta sessão
+9. **`GET /api/me` restaura a sessão** pelo cookie após recarregar a página; chamadas enviam também `Authorization: Bearer <token>` quando o token está disponível
+10. **Novas contas seguem para `/profile`** para completar o perfil; logins respeitam a rota protegida solicitada quando aplicável.
 
-### Implementação de Contexto de Auth
+### Contexto de Auth
 
-```typescript
-// src/contexts/AuthContext.tsx
-import { createContext, useContext, useState, useEffect } from "react"
-import { useQuery } from "@tanstack/react-query"
-import { api } from "~/eden/client"
-
-interface User {
-  id: string
-  email: string
-  name: string
-  type: "student" | "teacher"
-}
-
-interface AuthContextType {
-  user: User | null
-  isAuthenticated: boolean
-  isLoading: boolean
-  logout: () => void
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined)
-
-export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [token, setToken] = useState<string | null>(
-    localStorage.getItem("auth_token")
-  )
-
-  const { data: user, isLoading } = useQuery({
-    queryKey: ["profile"],
-    queryFn: async () => {
-      if (!token) return null
-      const response = await api.profile.get()
-      return response.data
-    },
-    enabled: !!token
-  })
-
-  useEffect(() => {
-    if (token) {
-      localStorage.setItem("auth_token", token)
-    } else {
-      localStorage.removeItem("auth_token")
-    }
-  }, [token])
-
-  const logout = () => {
-    setToken(null)
-    // Chamar endpoint de logout se existir
-    api["sign-out"].post({})
-  }
-
-  return (
-    <AuthContext.Provider
-      value={{
-        user: user || null,
-        isAuthenticated: !!user,
-        isLoading,
-        logout
-      }}
-    >
-      {children}
-    </AuthContext.Provider>
-  )
-}
-
-export function useAuth() {
-  const context = useContext(AuthContext)
-  if (!context) {
-    throw new Error("useAuth deve ser usado dentro de AuthProvider")
-  }
-  return context
-}
-```
+`frontend/src/features/auth/AuthContext.tsx` expõe `AuthProvider` e `useAuth`, consulta `/api/me` ao iniciar, mantém o usuário autenticado em memória e chama `/api/sign-out` no logout. O cookie `HttpOnly` é usado para restaurar a sessão; o JWT não é persistido em armazenamento acessível ao JavaScript.
 
 ---
 
@@ -451,7 +346,7 @@ export const routes: RouteObject[] = [
   { path: "/signup", element: <SignUpPage /> },
   { path: "/plans", element: <PlansPage /> },
   { path: "/login", element: <LoginPage /> },
-  
+
   // Rotas Protegidas
   {
     path: "/profile",
@@ -474,7 +369,7 @@ export function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
 
   if (isLoading) return <div>Carregando...</div>
-  
+
   if (!isAuthenticated) {
     return <Navigate to="/login" replace />
   }
@@ -559,14 +454,14 @@ GET http://localhost:3333/api/reviews?targetUserId=...&limit=20
 
 ## ✅ Checklist de Implementação
 
-- [ ] Configurar `eden/client.ts` com type safety
-- [ ] Implementar `AuthContext` e `useAuth`
+- [x] Configurar `eden/client.ts` com type safety e credenciais
+- [x] Implementar `AuthContext` e `useAuth`
 - [ ] Conectar `TeachersPage` com `GET /api/teachers`
-- [ ] Conectar `SignUpPage` com `POST /api/send-auth-link`
-- [ ] Implementar página `/verify-email` para confirmar link
+- [x] Conectar `SignUpPage` com `POST /api/send-auth-link`
+- [x] Implementar página `/verify-email` para confirmar link
 - [ ] Criar `PlansPage` com `GET /api/plans`
-- [ ] Criar `LoginPage` com fluxo de autenticação
-- [ ] Criar `UserProfilePage` protegida
+- [x] Criar `LoginPage` com fluxo de autenticação
+- [x] Criar páginas de perfil protegidas por autenticação e tipo de conta
 - [ ] Implementar sistema de reviews
 - [ ] Adicionar interceptor de erros 401/403
 

@@ -1,5 +1,5 @@
 import { Elysia, t } from 'elysia'
-import { and, asc, count, eq, gte, lt, ne, sql } from 'drizzle-orm'
+import { and, count, eq, gte, lt, ne, sql } from 'drizzle-orm'
 
 import db from '@/db/connection'
 import { bookings, plans, profiles } from '@/db/schema'

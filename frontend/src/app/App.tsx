@@ -4,6 +4,7 @@ import { BrowserRouter } from 'react-router-dom'
 import Navbar from '../shared/layout/navbar'
 import AppRouter from './router/AppRoute.tsx'
 import Footer from '../shared/layout/footer'
+import { AuthProvider } from '~/features/auth/AuthContext'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -18,9 +19,11 @@ export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
-        <Navbar />
-        <AppRouter />
-        <Footer />
+        <AuthProvider>
+          <Navbar />
+          <AppRouter />
+          <Footer />
+        </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>
   )

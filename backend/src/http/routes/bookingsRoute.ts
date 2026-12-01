@@ -8,7 +8,6 @@ import {
   plans,
   profiles,
   subjects,
-  teacherProfiles,
   teacherSubjects,
 } from '@/db/schema'
 import { auth } from '@/http/auth'

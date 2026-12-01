@@ -2,6 +2,7 @@ import { Elysia, NotFoundError, t } from 'elysia'
 import db from '@/db/connection'
 import { availabilities, bookings, teacherProfiles } from '@/db/schema'
 import { and, eq, gt, lt, ne } from 'drizzle-orm'
+import { auth } from '@/http/auth'
 import {
   getSlotDurationMinutes,
   isValidIsoDate,
@@ -16,7 +17,27 @@ function addDays(date: string, days: number) {
   return result.toISOString().slice(0, 10)
 }
 
+async function ownsTeacherProfile(userId: string, teacherId: string) {
+  const teacher = await db.query.teacherProfiles.findFirst({
+    columns: { id: true },
+    where: and(
+      eq(teacherProfiles.id, teacherId),
+      eq(teacherProfiles.userId, userId)
+    ),
+  })
+  return Boolean(teacher)
+}
+
+async function ownsAvailability(userId: string, availabilityId: string) {
+  const availability = await db.query.availabilities.findFirst({
+    where: eq(availabilities.id, availabilityId),
+    with: { teacherProfile: { columns: { userId: true } } },
+  })
+  return availability?.teacherProfile?.userId === userId
+}
+
 const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
+  .use(auth)
   .onError(({ code, status, params }) => {
     if (code === 'NOT_FOUND') {
       return status(404, {
@@ -165,7 +186,19 @@ const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
 
   .post(
     '',
-    async ({ body, status }) => {
+    async ({ body, user, status }) => {
+      if (user.role !== 'teacher') {
+        return status(403, { message: 'Only teachers can manage availability' })
+      }
+      if (!(await ownsTeacherProfile(user.id, body.teacherId))) {
+        return status(403, {
+          message: 'You can only manage your own availability',
+        })
+      }
+      if (body.startTime >= body.endTime) {
+        return status(400, { message: 'endTime must be later than startTime' })
+      }
+
       const [newAvailability] = await db
         .insert(availabilities)
         .values(body)
@@ -178,16 +211,32 @@ const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
     {
       body: t.Object({
         teacherId: t.String(),
-        dayOfWeek: t.Number(),
-        startTime: t.String(),
-        endTime: t.String(),
+        dayOfWeek: t.Integer({ minimum: 0, maximum: 6 }),
+        startTime: t.String({ pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
+        endTime: t.String({ pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
       }),
+      auth: true,
     }
   )
 
   .put(
     '/:id',
-    async ({ params: { id }, body, status }) => {
+    async ({ params: { id }, body, user, status }) => {
+      if (user.role !== 'teacher') {
+        return status(403, { message: 'Only teachers can manage availability' })
+      }
+      if (
+        !(await ownsTeacherProfile(user.id, body.teacherId)) ||
+        !(await ownsAvailability(user.id, id))
+      ) {
+        return status(403, {
+          message: 'You can only manage your own availability',
+        })
+      }
+      if (body.startTime >= body.endTime) {
+        return status(400, { message: 'endTime must be later than startTime' })
+      }
+
       const [updatedAvailability] = await db
         .update(availabilities)
         .set(body)
@@ -209,16 +258,23 @@ const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
       }),
       body: t.Object({
         teacherId: t.String(),
-        dayOfWeek: t.Number(),
-        startTime: t.String(),
-        endTime: t.String(),
+        dayOfWeek: t.Integer({ minimum: 0, maximum: 6 }),
+        startTime: t.String({ pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
+        endTime: t.String({ pattern: '^([01]\\d|2[0-3]):[0-5]\\d$' }),
       }),
+      auth: true,
     }
   )
 
   .delete(
     '/:id',
-    async ({ params: { id }, status }) => {
+    async ({ params: { id }, user, status }) => {
+      if (user.role !== 'teacher' || !(await ownsAvailability(user.id, id))) {
+        return status(403, {
+          message: 'You can only manage your own availability',
+        })
+      }
+
       const [deletedAvailability] = await db
         .delete(availabilities)
         .where(eq(availabilities.id, id))
@@ -237,6 +293,7 @@ const availabilitiesRoute = new Elysia({ prefix: '/availabilities' })
       params: t.Object({
         id: t.String(),
       }),
+      auth: true,
     }
   )
 
