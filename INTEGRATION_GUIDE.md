@@ -82,14 +82,17 @@ import { api } from "~/eden/client"
 export default function TeachersPage() {
   const [subject, setSubject] = useState<string>("")
   const [maxPrice, setMaxPrice] = useState<number>()
+  const [minRating, setMinRating] = useState<number>()
 
   const { data, isLoading, error } = useQuery({
-    queryKey: ["teachers", subject, maxPrice],
+    queryKey: ["teachers", subject, maxPrice, minRating],
     queryFn: async () => {
       const response = await api.teachers.get({
         query: {
           subject: subject || undefined,
           maxPrice: maxPrice,
+          minRating: minRating,
+          limit: 10,
           cursor: undefined,
         }
       })
@@ -120,7 +123,10 @@ export default function TeachersPage() {
 ```
 
 **Endpoint Backend Usado**:
-- `GET /api/teachers?subject=javascript&maxPrice=100&cursor=...`
+- `GET /api/teachers?subject=javascript&maxPrice=100&minRating=4&limit=10&cursor=...`
+- Cursor usa o `meta.nextCursor` da resposta; a resposta inclui rating, contagem de reviews e subjects.
+- `GET /api/subjects` retorna subjects com contagem de professores, ordenados por popularidade e com cache HTTP de 1 hora.
+- `GET /api/teachers/:id` retorna perfil completo, reviews, disponibilidades e estatísticas.
 
 ---
 
@@ -496,19 +502,57 @@ GET http://localhost:3333/api/teachers?subject=javascript&maxPrice=100
 
 # 3. Listar planos
 GET http://localhost:3333/api/plans
+# Retorna planos ativos em ordem de preço; cache público por 24 horas.
+
+# 3a. Alterar o plano do aluno (somente o próprio aluno)
+PUT http://localhost:3333/api/students/{studentUserId}/plan
+Authorization: ******
+Content-Type: application/json
+{
+  "planId": "..."
+}
+# Downgrade é recusado com 409 se as aulas já reservadas neste mês
+# excederem o limite do novo plano.
 
 # 4. Obter perfil (com token no header)
 GET http://localhost:3333/api/profile
 Authorization: Bearer <seu_token_jwt>
 
-# 5. Criar agendamento
+# 5. Consultar horários disponíveis (datas YYYY-MM-DD; teacherId vem de /teachers)
+GET http://localhost:3333/api/availabilities?teacherId=...&startDate=2026-10-10&endDate=2026-10-17
+
+# 6. Criar agendamento de 60 minutos (availabilityId vem do slot retornado)
 POST http://localhost:3333/api/bookings
 Authorization: Bearer <seu_token_jwt>
 Content-Type: application/json
 {
   "teacherId": "...",
+  "availabilityId": "...",
+  "subjectId": "...",
   "scheduledAt": "2026-10-10T14:00:00Z"
 }
+
+# 7. Listar aulas do usuário (páginas seguintes usam nextCursor)
+GET http://localhost:3333/api/bookings?limit=20
+Authorization: ******
+
+# 8. Cancelar uma aula futura (somente aluno/professor participante)
+PATCH http://localhost:3333/api/bookings/{id}/cancel
+Authorization: ******
+
+# 9. Avaliar o outro participante após a conclusão da aula
+POST http://localhost:3333/api/reviews
+Authorization: ******
+Content-Type: application/json
+{
+  "targetUserId": "...",
+  "bookingId": "...",
+  "rating": 5,
+  "comment": "Ótima aula"
+}
+
+# 10. Listar avaliações recebidas (páginas seguintes usam nextCursor)
+GET http://localhost:3333/api/reviews?targetUserId=...&limit=20
 ```
 
 ---

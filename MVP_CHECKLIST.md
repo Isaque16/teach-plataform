@@ -125,75 +125,75 @@
 ---
 
 ## FASE 2: CORE FEATURES
-**Tempo**: ~2-3 semanas | **Status**: 🔴 Não iniciado
+**Tempo**: ~2-3 semanas | **Status**: 🟡 Em andamento
 
 ### BACKEND TASKS - FASE 2
 
 #### Prioridade 1️⃣: Busca de Professores
-- [ ] Task 3.1: GET /api/teachers Filtrada (3h)
-  - [ ] Query: subject, maxPrice, minRating
-  - [ ] Pagination com cursor
-  - [ ] Retornar com rating
-  - [ ] Retornar subjects
+- [X] Task 3.1: GET /api/teachers Filtrada (3h)
+  - [X] Query: subject, maxPrice, minRating
+  - [X] Pagination com cursor
+  - [X] Retornar com rating e quantidade de avaliações
+  - [X] Retornar subjects
 
-- [ ] Task 3.2: GET /api/subjects (1h)
-  - [ ] Listar todos
-  - [ ] Count de professores
-  - [ ] Cache 1h
+- [X] Task 3.2: GET /api/subjects (1h)
+  - [X] Listar todos
+  - [X] Count de professores
+  - [X] Cache 1h
 
-- [ ] Task 3.3: GET /api/teachers/:id (2h)
-  - [ ] Perfil completo
-  - [ ] Todas as reviews
-  - [ ] Disponibilidades
+- [X] Task 3.3: GET /api/teachers/:id (2h)
+  - [X] Perfil completo
+  - [X] Todas as reviews
+  - [X] Disponibilidades
 
 #### Prioridade 2️⃣: Agendamento
-- [ ] Task 3.4: GET /api/availabilities (2h)
-  - [ ] Time slots disponíveis
-  - [ ] Validar dates
-  - [ ] Ordenar chronologicamente
+- [X] Task 3.4: GET /api/availabilities (2h)
+  - [X] Time slots disponíveis de 60 minutos, respeitando o timezone do professor
+  - [X] Validar dates e limitar o período consultado a 90 dias
+  - [X] Excluir horários passados e já reservados; ordenar cronologicamente
 
-- [ ] Task 3.5: POST /api/bookings (4h)
-  - [ ] Validar aluno autenticado
-  - [ ] Validar teacher existe
-  - [ ] Validar plano ativo
-  - [ ] Validar limite de aulas
-  - [ ] Criar booking
-  - [ ] Marcar availability ocupada
+- [X] Task 3.5: POST /api/bookings (4h)
+  - [X] Validar aluno autenticado e professor/disponibilidade/assunto
+  - [X] Validar plano ativo e limite mensal de aulas
+  - [X] Criar booking com bloqueio contra reservas concorrentes
+  - [X] Reservar o horário por data sem consumir a disponibilidade semanal recorrente
 
-- [ ] Task 3.6: GET /api/bookings (2h)
-  - [ ] Listar bookings do user
-  - [ ] Status: upcoming/completed/cancelled
-  - [ ] Incluir student/teacher info
+- [X] Task 3.6: GET /api/bookings (2h)
+  - [X] Listar bookings do usuário autenticado com paginação por cursor
+  - [X] Retornar status de apresentação: upcoming/completed/cancelled
+  - [X] Incluir informações do aluno, professor e assunto
 
-- [ ] Task 3.7: PATCH /api/bookings/:id/cancel (2h)
-  - [ ] Permitir cancelamento
-  - [ ] Validar ownership
-  - [ ] Liberar availability
+- [X] Task 3.7: PATCH /api/bookings/:id/cancel (2h)
+  - [X] Permitir cancelamento ao aluno ou professor participante
+  - [X] Validar ownership e impedir cancelamento após o início
+  - [X] Liberar o horário para a data ao mudar o booking para canceled
 
 #### Prioridade 3️⃣: Reviews
-- [ ] Task 3.8: POST /api/reviews (3h)
-  - [ ] Form: rating, comment
-  - [ ] Validar aula existiu
-  - [ ] Impedir múltiplas
+- [X] Task 3.8: POST /api/reviews (3h)
+  - [X] Aluno avalia professor ou professor avalia aluno (rating 1–5, comentário opcional)
+  - [X] Exigir booking concluído entre o autor e o alvo
+  - [X] Impedir múltiplas reviews por booking
 
-- [ ] Task 3.9: GET /api/reviews (2h)
-  - [ ] Listar reviews
-  - [ ] Incluir reviewer info
-  - [ ] Pagination
+- [X] Task 3.9: GET /api/reviews (2h)
+  - [X] Listar por `targetUserId`, com informações do autor e da aula
+  - [X] Paginação por cursor e ordenação por recência
 
-- [ ] Task 3.10: Atualizar Rating (1h)
-  - [ ] Calcular avg rating
-  - [ ] Armazenar em cache
+- [X] Task 3.10: Atualizar Rating (1h)
+  - [X] Recalcular a média ao receber review de professor
+  - [X] Persistir em `teacher_profiles.average_rating` para os filtros de busca
 
 #### Prioridade 4️⃣: Planos
-- [ ] Task 3.11: GET /api/plans (1h)
-  - [ ] Retornar todos planos
-  - [ ] Cache 24h
+- [X] Task 3.11: GET /api/plans (1h)
+  - [X] Retornar planos ativos com preço numérico, moeda, aulas/mês e benefícios
+  - [X] Ordenar por preço
+  - [X] Cache público de 24h
 
-- [ ] Task 3.12: PUT /api/students/:id/plan (3h)
-  - [ ] Validar ownership
-  - [ ] Validar plano existe
-  - [ ] Atualizar profile
+- [X] Task 3.12: PUT /api/students/:id/plan (3h)
+  - [X] Exigir aluno autenticado e validar ownership
+  - [X] Validar plano ativo e perfil do aluno
+  - [X] Atualizar o plano atomicamente
+  - [X] Recusar downgrade que fique abaixo das aulas já reservadas no mês
+  - [X] Ignorar cobrança proporcional no MVP
 
 **SUBTOTAL BACKEND FASE 2**: ~28 horas
 
@@ -400,4 +400,3 @@ Para que o MVP seja considerado **COMPLETO**:
 **Status**: 🟢 Pronto para Uso  
 
 Boa sorte com o desenvolvimento! 🚀
-

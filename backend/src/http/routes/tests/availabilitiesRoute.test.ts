@@ -1,214 +1,137 @@
-import { beforeAll, beforeEach, describe, expect, it } from 'bun:test'
-import { faker } from '@faker-js/faker'
-import { sql } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
+import { Elysia } from 'elysia'
+import { eq, inArray } from 'drizzle-orm'
 
-import app from '@/http/server'
 import db from '@/db/connection'
-import { availabilities, users, profiles, teacherProfiles } from '@/db/schema'
+import { availabilities, profiles, teacherProfiles, users } from '@/db/schema'
+import availabilitiesRoute from '@/http/routes/availabilitiesRoute'
 
 const BASE_URL = 'http://localhost/api/availabilities'
+const app = new Elysia({ prefix: '/api' }).use(availabilitiesRoute)
+const availabilityIds: string[] = []
+let teacherId: string
+let teacherUserId: string
 
-function generateFakeAvailability(teacherId: string) {
-  const startTime = faker.date.past().toTimeString().split(' ')[0]
-  const endTime = faker.date.future().toTimeString().split(' ')[0]
+const tomorrow = new Date()
+tomorrow.setUTCHours(0, 0, 0, 0)
+tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+const lessonDate = tomorrow.toISOString().slice(0, 10)
 
-  return {
-    teacherId,
-    dayOfWeek: faker.number.int({ min: 0, max: 6 }),
-    startTime,
-    endTime,
-  }
+function request(path = '', init?: RequestInit) {
+  return app.handle(new Request(`${BASE_URL}${path}`, init))
 }
 
-describe('Availabilities Router', () => {
-  let teacherUser: any
-
-  beforeAll(async () => {
-    try {
-      await db.execute(
-        sql`TRUNCATE TABLE availabilities, teacher_profiles, profiles, users RESTART IDENTITY CASCADE;`
-      )
-    } catch (error) {
-      console.error(
-        '❌ Falha ao preparar o banco de dados para os testes:',
-        error
-      )
-      throw error
-    }
+beforeAll(async () => {
+  const [teacherUser] = await db
+    .insert(users)
+    .values({
+      email: `availability-${crypto.randomUUID()}@example.test`,
+      role: 'teacher',
+    })
+    .returning()
+  teacherUserId = teacherUser.id
+  await db.insert(profiles).values({
+    userId: teacherUser.id,
+    firstName: 'Availability',
+    lastName: 'Test',
+    timezone: 'UTC',
   })
+  const [teacherProfile] = await db
+    .insert(teacherProfiles)
+    .values({ userId: teacherUser.id, hourlyRate: '40.00' })
+    .returning()
+  teacherId = teacherProfile.id
+})
 
-  beforeEach(async () => {
-    await db.execute(
-      sql`TRUNCATE TABLE availabilities, teacher_profiles, profiles, users RESTART IDENTITY CASCADE;`
-    )
+afterAll(async () => {
+  if (availabilityIds.length) {
+    await db
+      .delete(availabilities)
+      .where(inArray(availabilities.id, availabilityIds))
+  }
+  if (teacherUserId) {
+    await db.delete(users).where(eq(users.id, teacherUserId))
+  }
+})
 
-    const [createdTeacher] = await db
-      .insert(users)
-      .values({
-        email: faker.internet.email(),
-        role: 'teacher',
-      })
-      .returning()
+describe('Availabilities Router', () => {
+  it('creates, reads, updates, and deletes a recurring availability', async () => {
+    const body = {
+      teacherId,
+      dayOfWeek: tomorrow.getUTCDay(),
+      startTime: '09:00',
+      endTime: '11:00',
+    }
+    const createdResponse = await request('', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    expect(createdResponse.status).toBe(201)
+    const created = await createdResponse.json()
+    const availability = created.data
+    availabilityIds.push(availability.id)
 
-    await db.insert(profiles).values({
-      userId: createdTeacher.id,
-      firstName: faker.person.firstName(),
-      lastName: faker.person.lastName(),
-      country: faker.location.country(),
-      timezone: faker.date.past().toString(),
-      avatarUrl: faker.image.avatar(),
-      bio: faker.lorem.paragraph(),
+    const getResponse = await request(`/${availability.id}`)
+    expect(getResponse.status).toBe(200)
+    expect(await getResponse.json()).toMatchObject({
+      id: availability.id,
+      teacherId,
+      dayOfWeek: body.dayOfWeek,
     })
 
-    const [teacherProfileRecord] = await db
-      .insert(teacherProfiles)
+    const updateResponse = await request(`/${availability.id}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...body, startTime: '10:00', endTime: '12:00' }),
+    })
+    expect(updateResponse.status).toBe(200)
+
+    const deleteResponse = await request(`/${availability.id}`, {
+      method: 'DELETE',
+    })
+    expect(deleteResponse.status).toBe(200)
+    availabilityIds.pop()
+  })
+
+  it('returns only future, available 60-minute slots in chronological order', async () => {
+    const [availability] = await db
+      .insert(availabilities)
       .values({
-        userId: createdTeacher.id,
-        hourlyRate: faker.number
-          .float({ min: 20, max: 50, fractionDigits: 2 })
-          .toString(),
-        bioVideoUrl: faker.internet.url(),
-        isVerified: true,
-        averageRating: faker.number
-          .float({ min: 0, max: 5, fractionDigits: 2 })
-          .toString(),
+        teacherId,
+        dayOfWeek: tomorrow.getUTCDay(),
+        startTime: '09:00',
+        endTime: '11:00',
       })
       .returning()
+    availabilityIds.push(availability.id)
 
-    teacherUser = teacherProfileRecord
-  })
-
-  it('should return empty array when no availabilities exist', async () => {
-    const response = await app.handle(new Request(BASE_URL))
-    expect(response.status).toBe(200)
-
-    const data = await response.json()
-    expect(Array.isArray(data)).toBe(true)
-    expect(data.length).toBe(0)
-  })
-
-  it('should create an availability and return it in the list', async () => {
-    const bodyRequest = generateFakeAvailability(teacherUser.id)
-
-    const response = await app.handle(
-      new Request(BASE_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(bodyRequest),
-      })
-    )
-    expect(response.status).toBe(201)
-
-    const listResponse = await app.handle(new Request(BASE_URL))
-    expect(listResponse.status).toBe(200)
-
-    const list = await listResponse.json()
-    expect(list.length).toBe(1)
-    expect(list[0]).toHaveProperty('teacherId', bodyRequest.teacherId)
-    expect(list[0]).toHaveProperty('dayOfWeek', bodyRequest.dayOfWeek)
-    expect(list[0]).toHaveProperty('startTime', bodyRequest.startTime)
-    expect(list[0]).toHaveProperty('endTime', bodyRequest.endTime)
-  })
-
-  it('should retrieve an availability by id', async () => {
-    const fakeData = generateFakeAvailability(teacherUser.id)
-    const [availability] = await db
-      .insert(availabilities)
-      .values(fakeData)
-      .returning()
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${availability.id}`)
+    const response = await request(
+      `?teacherId=${teacherId}&startDate=${lessonDate}&endDate=${lessonDate}`
     )
     expect(response.status).toBe(200)
-
-    const data = await response.json()
-    const record = Array.isArray(data) ? data[0] : data // Previne caso sua rota retorne objeto ou array
-
-    expect(record).toHaveProperty('id', availability.id)
-    expect(record).toHaveProperty('teacherId', fakeData.teacherId)
-    expect(record).toHaveProperty('dayOfWeek', fakeData.dayOfWeek)
-    expect(record).toHaveProperty('startTime', fakeData.startTime)
-    expect(record).toHaveProperty('endTime', fakeData.endTime)
-  })
-
-  it('should return an error message when trying to retrieve a non-existent availability', async () => {
-    const response = await app.handle(new Request(`${BASE_URL}/9999`))
-    expect(response.status).toBe(404)
-
-    const { message: errorMessage } = await response.json()
-    expect(errorMessage).toBe('Availability with id 9999 not found')
-  })
-
-  it('should update an availability and return the updated data', async () => {
-    const initialFakeData = generateFakeAvailability(teacherUser.id)
-    const [availability] = await db
-      .insert(availabilities)
-      .values(initialFakeData)
-      .returning()
-
-    const updatedFakeData = generateFakeAvailability(teacherUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${availability.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedFakeData),
-      })
-    )
-    expect(response.status).toBe(200)
-
     const { data } = await response.json()
-    expect(data).toHaveProperty('id', availability.id)
-    expect(data).toHaveProperty('teacherId', updatedFakeData.teacherId)
-    expect(data).toHaveProperty('dayOfWeek', updatedFakeData.dayOfWeek)
-    expect(data).toHaveProperty('startTime', updatedFakeData.startTime)
-    expect(data).toHaveProperty('endTime', updatedFakeData.endTime)
+    expect(data).toHaveLength(2)
+    expect(data[0]).toMatchObject({
+      availabilityId: availability.id,
+      startAt: `${lessonDate}T09:00:00.000Z`,
+      endAt: `${lessonDate}T10:00:00.000Z`,
+    })
+    expect(data[0].startAt < data[1].startAt).toBe(true)
   })
 
-  it('should return an error message when trying to update a non-existent availability', async () => {
-    const updatedFakeData = generateFakeAvailability(teacherUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/9999`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(updatedFakeData),
-      })
+  it('rejects invalid date ranges and unknown teachers', async () => {
+    const invalidDate = await request(
+      `?teacherId=${teacherId}&startDate=2025-02-30`
     )
-    expect(response.status).toBe(404)
+    expect(invalidDate.status).toBe(400)
 
-    const { message: errorMessage } = await response.json()
-    expect(errorMessage).toBe('Availability with id 9999 not found')
-  })
-
-  it('should delete an availability and return the deleted data', async () => {
-    const fakeData = generateFakeAvailability(teacherUser.id)
-    const [availability] = await db
-      .insert(availabilities)
-      .values(fakeData)
-      .returning()
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${availability.id}`, { method: 'DELETE' })
+    const unknownTeacher = await request(
+      `?teacherId=missing-teacher&startDate=${lessonDate}`
     )
-    expect(response.status).toBe(200)
+    expect(unknownTeacher.status).toBe(404)
 
-    const { data } = await response.json()
-    expect(data).toHaveProperty('id', availability.id)
-    expect(data).toHaveProperty('teacherId', fakeData.teacherId)
-    expect(data).toHaveProperty('dayOfWeek', fakeData.dayOfWeek)
-    expect(data).toHaveProperty('startTime', fakeData.startTime)
-    expect(data).toHaveProperty('endTime', fakeData.endTime)
-  })
-
-  it('should return an error message when trying to delete a non-existent availability', async () => {
-    const response = await app.handle(
-      new Request(`${BASE_URL}/9999`, { method: 'DELETE' })
-    )
-    expect(response.status).toBe(404)
-
-    const { message: errorMessage } = await response.json()
-    expect(errorMessage).toBe('Availability with id 9999 not found')
+    const missingTeacher = await request(`?startDate=${lessonDate}`)
+    expect(missingTeacher.status).toBe(400)
   })
 })

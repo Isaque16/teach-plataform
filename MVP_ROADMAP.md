@@ -575,11 +575,11 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Descrição**: Listar disponibilidades de um professor
 
 **Checklist**:
-- [ ] Query param: `teacherId`, `startDate`, `endDate`
-- [ ] Retornar time slots disponíveis
-- [ ] Formatação: ISO datetime
-- [ ] Validar dates
-- [ ] Ordenar chronologicamente
+- [X] Query param: `teacherId`, `startDate`, `endDate` (`YYYY-MM-DD`)
+- [X] Retornar slots futuros de 60 minutos, respeitando o timezone do professor
+- [X] Formatação: ISO datetime
+- [X] Validar dates e limitar a busca a 90 dias
+- [X] Excluir horários já reservados e ordenar cronologicamente
 
 ---
 
@@ -588,14 +588,14 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 4 horas
 
 **Checklist**:
-- [ ] Validar student autenticado
-- [ ] Validar teacher existe
-- [ ] Validar availability existe e está livre
-- [ ] Validar student tem plano ativo
-- [ ] Validar limite de aulas do plano
-- [ ] Criar booking
-- [ ] Marcar availability como ocupada
-- [ ] Retornar booking completo
+- [X] Validar student autenticado
+- [X] Validar teacher, subject e disponibilidade recorrente
+- [X] Validar que o slot para a data não está reservado
+- [X] Validar student tem plano ativo
+- [X] Validar limite mensal de aulas do plano (`lessonsPerMonth`, default 4)
+- [X] Criar booking de 60 minutos com proteção contra reservas concorrentes
+- [X] Reservar a ocorrência por meio do booking, sem alterar a disponibilidade semanal
+- [X] Retornar booking com informações de participante e assunto
 
 **Arquivo**: `backend/src/http/routes/bookingsRoute.ts`
 
@@ -615,13 +615,12 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 2 horas
 
 **Checklist**:
-- [ ] Proteger com auth
-- [ ] Se student: retornar bookings dele
-- [ ] Se teacher: retornar bookings com seus alunos
-- [ ] Incluir teacher/student info
-- [ ] Incluir status (upcoming, completed, cancelled)
-- [ ] Pagination
-- [ ] Ordenar por data
+- [X] Proteger com auth
+- [X] Retornar somente bookings do usuário (aluno ou professor)
+- [X] Incluir teacher/student info e assunto
+- [X] Incluir status de apresentação (upcoming, completed, cancelled)
+- [X] Pagination por cursor (limit de 1 a 100)
+- [X] Ordenar por data
 
 ---
 
@@ -629,11 +628,10 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 2 horas
 
 **Checklist**:
-- [ ] Permitir cancelamento
-- [ ] Validar ownership
-- [ ] Validar se ainda não começou
-- [ ] Liberar availability
-- [ ] Log de cancelamento
+- [X] Permitir cancelamento pelo aluno ou professor participante
+- [X] Validar ownership
+- [X] Validar se ainda não começou
+- [X] Liberar ocorrência ao marcar booking como canceled; a disponibilidade semanal permanece
 
 ---
 
@@ -643,14 +641,18 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 3 horas
 
 **Checklist**:
-- [ ] Proteger com auth
-- [ ] Aluno avalia teacher OU teacher avalia aluno
-- [ ] Validar: rating (1-5), comment (opcional)
-- [ ] Validar se houve aula entre eles
-- [ ] Impedir múltiplas reviews mesma aula
-- [ ] Criar record no banco
+- [X] Proteger com auth
+- [X] Aluno avalia professor ou professor avalia aluno
+- [X] Validar: rating inteiro (1-5), comment opcional (até 2000 caracteres)
+- [X] Exigir booking concluído entre autor e alvo
+- [X] Impedir múltiplas reviews por booking, inclusive em requests concorrentes
+- [X] Criar record no banco
 
 **Arquivo**: `backend/src/http/routes/reviewRoute.ts`
+
+O campo `targetUserId` identifica quem recebe a avaliação; o autor é sempre
+obtido da sessão. `GET /api/reviews` é público e exige `targetUserId`, com
+`limit` (1–100) e `cursor` opcionais.
 
 **Request**:
 ```json
@@ -668,11 +670,11 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 2 horas
 
 **Checklist**:
-- [ ] Query: `targetUserId`, `limit`, `cursor`
-- [ ] Retornar reviews com reviewer info
-- [ ] Incluir booking info
-- [ ] Pagination
-- [ ] Ordenar por recência
+- [X] Query: `targetUserId`, `limit`, `cursor`
+- [X] Retornar reviews com informações do autor
+- [X] Incluir booking e assunto
+- [X] Paginação por cursor
+- [X] Ordenar por recência
 
 ---
 
@@ -680,9 +682,9 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 1 hora
 
 **Checklist**:
-- [ ] Calcular avg rating ao criar/atualizar review
-- [ ] Armazenar em cache/desnormalizado
-- [ ] Usar para filtro em GET /api/teachers
+- [X] Calcular média ao criar review para um professor
+- [X] Persistir em `teacher_profiles.average_rating`
+- [X] Usar o valor persistido no filtro `minRating` de `GET /api/teachers`
 
 ---
 
@@ -692,10 +694,10 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 1 hora
 
 **Checklist**:
-- [ ] Retornar todos os plans
-- [ ] Incluir: id, name, price, lessonsPerMonth, features
-- [ ] Ordenar por preço
-- [ ] Cache de 24 horas
+- [X] Retornar todos os planos ativos
+- [X] Incluir: id, name, price numérico, currency, lessonsPerMonth e features
+- [X] Ordenar numericamente por preço
+- [X] Cache público de 24 horas
 
 **Resposta esperada**:
 ```json
@@ -717,12 +719,12 @@ export function ProtectedRoute({ children, allowTypes }) {
 **Tempo Estimado**: 3 horas
 
 **Checklist**:
-- [ ] Proteger com auth
-- [ ] Validar student ownership
-- [ ] Validar plano existe
-- [ ] Calcular prorated charges (se necessário para MVP ignorar)
-- [ ] Atualizar profile
-- [ ] Verificar bookings excedentes
+- [X] Proteger com auth
+- [X] Validar que o usuário é o próprio aluno do path
+- [X] Validar que o plano existe e está ativo
+- [X] Ignorar cobrança proporcional no MVP
+- [X] Atualizar o plano do profile em transação
+- [X] Impedir downgrade se as aulas não canceladas deste mês excederem o novo limite (409; sem cancelar aulas automaticamente)
 
 ---
 
@@ -1251,4 +1253,3 @@ IMPORTANTE (Fase 3):
 **Status**: 🟢 Pronto para Desenvolvimento  
 
 Boa sorte! 🚀
-

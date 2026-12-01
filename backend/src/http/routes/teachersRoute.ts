@@ -1,15 +1,15 @@
 import { Elysia, NotFoundError, t, type Static } from 'elysia'
-import { and, eq, inArray } from 'drizzle-orm'
+import { and, asc, count, desc, eq, gt, gte, inArray, lte } from 'drizzle-orm'
 import db from '@/db/connection'
 import {
   profiles,
+  reviews,
   subjects,
   teacherProfiles,
   teacherSubjects,
 } from '@/db/schema'
 import { auth } from '@/http/auth'
 import { profileFieldsSchema, resolveProfileValues } from '@/http/lib/profile'
-import { buildCursorResponse, getCursorPagination } from '@/http/pagination'
 
 const teacherProfileBodySchema = t.Intersect([
   profileFieldsSchema,
@@ -169,9 +169,9 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
 
   .get(
     '',
-    async ({ query: { cursor, subject, maxPrice } }) => {
-      const pagination = getCursorPagination(cursor, teacherProfiles.id)
-      let targetSubjectId: string | undefined = undefined
+    async ({ query: { cursor, limit, subject, maxPrice, minRating } }) => {
+      const pageLimit = limit ?? 10
+      let subjectId: string | undefined
 
       if (subject) {
         const foundSubject = await db.query.subjects.findFirst({
@@ -180,57 +180,96 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         })
 
         if (!foundSubject) {
-          return buildCursorResponse([])
+          return {
+            data: [],
+            meta: { nextCursor: null, hasNextPage: false },
+          }
         }
 
-        targetSubjectId = foundSubject.id
+        subjectId = foundSubject.id
       }
 
       const teachers = await db.query.teacherProfiles.findMany({
-        ...pagination,
-        where: (teacher, { and, lte }) => {
-          const conditions = []
-          if (maxPrice)
-            conditions.push(lte(teacher.hourlyRate, maxPrice.toString()))
-          return and(...conditions)
-        },
+        where: and(
+          cursor ? gt(teacherProfiles.id, cursor) : undefined,
+          maxPrice !== undefined
+            ? lte(teacherProfiles.hourlyRate, maxPrice.toFixed(2))
+            : undefined,
+          minRating !== undefined
+            ? gte(teacherProfiles.averageRating, minRating.toFixed(2))
+            : undefined,
+          subjectId
+            ? inArray(
+                teacherProfiles.userId,
+                db
+                  .select({ teacherId: teacherSubjects.teacherId })
+                  .from(teacherSubjects)
+                  .where(eq(teacherSubjects.subjectId, subjectId))
+              )
+            : undefined
+        ),
+        orderBy: asc(teacherProfiles.id),
+        limit: pageLimit + 1,
         with: {
           user: {
             with: { profile: true },
           },
-          subjects: {
-            where: (ts, { eq }) =>
-              targetSubjectId ? eq(ts.subjectId, targetSubjectId) : undefined,
-            with: { subject: true },
-          },
-          availabilities: true,
+          subjects: { with: { subject: true } },
         },
       })
 
-      const filteredTeachers = subject
-        ? teachers.filter((t) => t.subjects.length > 0)
-        : teachers
+      const hasNextPage = teachers.length > pageLimit
+      const page = hasNextPage ? teachers.slice(0, pageLimit) : teachers
+      const userIds = page.map((teacher) => teacher.userId)
+      const reviewCounts =
+        userIds.length > 0
+          ? await db
+              .select({ teacherId: reviews.teacherId, count: count() })
+              .from(reviews)
+              .where(inArray(reviews.teacherId, userIds))
+              .groupBy(reviews.teacherId)
+          : []
+      const reviewCountByTeacher = new Map(
+        reviewCounts.map((entry) => [entry.teacherId, entry.count])
+      )
 
-      const result = filteredTeachers.map((t) => ({
-        id: t.id,
-        userId: t.userId,
-        firstName: t.user.profile?.firstName,
-        lastName: t.user.profile?.lastName,
-        avatarUrl: t.user.profile?.avatarUrl,
-        bio: t.user.profile?.bio,
-        hourlyRate: t.hourlyRate,
-        averageRating: t.averageRating,
-        availabilities: t.availabilities,
+      const result = page.map((teacher) => ({
+        id: teacher.id,
+        userId: teacher.userId,
+        firstName: teacher.user.profile?.firstName,
+        lastName: teacher.user.profile?.lastName,
+        name: [teacher.user.profile?.firstName, teacher.user.profile?.lastName]
+          .filter(Boolean)
+          .join(' '),
+        avatarUrl: teacher.user.profile?.avatarUrl,
+        bio: teacher.user.profile?.bio,
+        hourlyRate: teacher.hourlyRate,
+        rating:
+          teacher.averageRating === null ? null : Number(teacher.averageRating),
+        averageRating: teacher.averageRating,
+        reviewCount: reviewCountByTeacher.get(teacher.userId) ?? 0,
+        subjects: teacher.subjects.map(({ subject: item }) => ({
+          id: item.id,
+          name: item.name,
+          slug: item.slug,
+        })),
       }))
 
-      return buildCursorResponse(result)
+      return {
+        data: result,
+        meta: {
+          nextCursor: hasNextPage ? page[page.length - 1].id : null,
+          hasNextPage,
+        },
+      }
     },
     {
       query: t.Object({
-        limit: t.Numeric({ default: 10, minimum: 1, maximum: 100 }),
-        cursor: t.Optional(t.Numeric()),
+        limit: t.Optional(t.Numeric({ default: 10, minimum: 1, maximum: 100 })),
+        cursor: t.Optional(t.String({ minLength: 1 })),
         subject: t.Optional(t.String()),
-        maxPrice: t.Optional(t.Numeric()),
+        maxPrice: t.Optional(t.Numeric({ minimum: 0 })),
+        minRating: t.Optional(t.Numeric({ minimum: 0, maximum: 5 })),
       }),
     }
   )
@@ -251,17 +290,6 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
               subject: true,
             },
           },
-          reviews: {
-            with: {
-              studentProfile: {
-                columns: {
-                  firstName: true,
-                  lastName: true,
-                  avatarUrl: true,
-                },
-              },
-            },
-          },
           availabilities: true,
         },
       })
@@ -269,6 +297,20 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
       if (!teacher) {
         throw new NotFoundError()
       }
+
+      const teacherReviews = await db.query.reviews.findMany({
+        where: eq(reviews.targetUserId, teacher.userId),
+        orderBy: [desc(reviews.createdAt)],
+        with: {
+          reviewerProfile: {
+            columns: {
+              firstName: true,
+              lastName: true,
+              avatarUrl: true,
+            },
+          },
+        },
+      })
 
       return {
         id: teacher.id,
@@ -280,18 +322,25 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
         timezone: teacher.user.profile?.timezone,
         hourlyRate: teacher.hourlyRate,
         bioVideoUrl: teacher.bioVideoUrl,
+        name: [teacher.user.profile?.firstName, teacher.user.profile?.lastName]
+          .filter(Boolean)
+          .join(' '),
+        avatar: teacher.user.profile?.avatarUrl,
+        rating:
+          teacher.averageRating === null ? null : Number(teacher.averageRating),
         averageRating: teacher.averageRating,
+        reviewCount: teacherReviews.length,
         subjects: teacher.subjects.map((ts) => ({
           id: ts.subject.id,
           name: ts.subject.name,
           slug: ts.subject.slug,
         })),
-        reviews: teacher.reviews.map((rev) => ({
+        reviews: teacherReviews.map((rev) => ({
           id: rev.id,
           rating: rev.rating,
           comment: rev.comment,
           createdAt: rev.createdAt,
-          student: rev.studentProfile,
+          student: rev.reviewerProfile,
         })),
         availabilities: teacher.availabilities,
       }

@@ -1,540 +1,257 @@
-import { beforeEach, describe, expect, it } from 'bun:test'
-import { faker } from '@faker-js/faker'
-import app from '@/http/server'
+import { afterAll, describe, expect, it } from 'bun:test'
+import { Elysia } from 'elysia'
+import { inArray, eq } from 'drizzle-orm'
+import { SignJWT } from 'jose'
+
 import db from '@/db/connection'
-import { sql } from 'drizzle-orm'
-import { env } from '@/env'
 import {
-  users,
-  profiles,
-  teacherProfiles,
-  subjects,
+  availabilities,
   bookings,
+  plans,
+  profiles,
+  subjects,
+  teacherProfiles,
+  teacherSubjects,
+  users,
 } from '@/db/schema'
-import * as jose from 'jose'
+import { env } from '@/env'
+import availabilitiesRoute from '@/http/routes/availabilitiesRoute'
+import bookingsRoute from '@/http/routes/bookingsRoute'
 
-const BASE_URL = 'http://localhost/api/bookings'
+const API = 'http://localhost/api'
+const app = new Elysia({ prefix: '/api' })
+  .use(availabilitiesRoute)
+  .use(bookingsRoute)
+const userIds: string[] = []
+const subjectIds: string[] = []
+const planIds: string[] = []
+const availabilityIds: string[] = []
+const bookingIds: string[] = []
 
-const createAuthToken = async (userId: string | number) => {
-  const secret = new TextEncoder().encode(env.JWT_SECRET_KEY)
+const tomorrow = new Date()
+tomorrow.setUTCHours(0, 0, 0, 0)
+tomorrow.setUTCDate(tomorrow.getUTCDate() + 1)
+const lessonDate = tomorrow.toISOString().slice(0, 10)
 
-  return await new jose.SignJWT({ sub: String(userId) })
-    .setProtectedHeader({ alg: 'HS256' })
-    .setIssuedAt()
-    .sign(secret)
+async function createUser(role: 'student' | 'teacher') {
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: `schedule-${role}-${crypto.randomUUID()}@example.test`,
+      role,
+    })
+    .returning()
+  userIds.push(user.id)
+  await db.insert(profiles).values({
+    userId: user.id,
+    firstName: role === 'student' ? 'Student' : 'Teacher',
+    lastName: 'Scheduling Test',
+    timezone: 'UTC',
+  })
+  return user
 }
 
-const generateFakeBookingEntities = () => {
-  const subjectName = faker.helpers.arrayElement([
-    'Mathematics',
-    'Physics',
-    'History',
-    'Chemistry',
-  ])
+async function createFixtures() {
+  const [plan] = await db
+    .insert(plans)
+    .values({
+      title: 'Scheduling Test Plan',
+      category: 'popular',
+      description: 'Plan for scheduling integration tests',
+      price: '10',
+      lessonsPerMonth: 1,
+    })
+    .returning()
+  planIds.push(plan.id)
 
+  const student = await createUser('student')
+  await db
+    .update(profiles)
+    .set({ planId: plan.id })
+    .where(eq(profiles.userId, student.id))
+  const teacher = await createUser('teacher')
+  const [teacherProfile] = await db
+    .insert(teacherProfiles)
+    .values({ userId: teacher.id, hourlyRate: '40.00' })
+    .returning()
+  const [subject] = await db
+    .insert(subjects)
+    .values({
+      name: `Scheduling ${crypto.randomUUID()}`,
+      slug: `scheduling-${crypto.randomUUID()}`,
+    })
+    .returning()
+  subjectIds.push(subject.id)
+  await db
+    .insert(teacherSubjects)
+    .values({ teacherId: teacher.id, subjectId: subject.id })
+  const [availability] = await db
+    .insert(availabilities)
+    .values({
+      teacherId: teacherProfile.id,
+      dayOfWeek: tomorrow.getUTCDay(),
+      startTime: '09:00',
+      endTime: '11:00',
+    })
+    .returning()
+  availabilityIds.push(availability.id)
+
+  return { student, teacher, teacherProfile, subject, availability, plan }
+}
+
+function request(path: string, init?: RequestInit) {
+  return app.handle(new Request(`${API}${path}`, init))
+}
+
+async function authorizedRequest(
+  userId: string,
+  path: string,
+  init?: RequestInit
+) {
+  const token = await new SignJWT({ sub: userId })
+    .setProtectedHeader({ alg: 'HS256' })
+    .setIssuedAt()
+    .sign(new TextEncoder().encode(env.JWT_SECRET_KEY))
+  const headers = new Headers(init?.headers)
+  headers.set('authorization', `Bearer ${token}`)
+  return request(path, { ...init, headers })
+}
+
+function jsonBody(body: object): RequestInit {
   return {
-    subject: {
-      name: subjectName,
-      slug: subjectName.toLowerCase(),
-    },
-    studentUser: {
-      email: faker.internet.email(),
-      role: 'student' as const,
-    },
-    teacherUser: {
-      email: faker.internet.email(),
-      role: 'teacher' as const,
-    },
-    profile: () => ({
-      firstName: faker.person.firstName(),
-      lastName: faker.person.lastName(),
-      country: faker.location.country(),
-      timezone: faker.location.timeZone(),
-      avatarUrl: faker.image.avatar(),
-      bio: faker.lorem.paragraph(),
-    }),
-    teacherProfile: {
-      hourlyRate: faker.number
-        .float({ min: 20, max: 100, fractionDigits: 2 })
-        .toString(),
-      bioVideoUrl: faker.internet.url(),
-      isVerified: true,
-      averageRating: faker.number
-        .float({ min: 1, max: 5, fractionDigits: 2 })
-        .toString(),
-    },
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
   }
 }
 
-describe('Bookings Router', () => {
-  let studentUser: any
-  let teacherUser: any
-  let subject: any
-  let teacherProfileData: any
-
-  beforeEach(async () => {
-    await db.execute(
-      sql`TRUNCATE TABLE bookings, teacher_profiles, teacher_subjects, profiles, users, subjects RESTART IDENTITY CASCADE;`
-    )
-
-    const fake = generateFakeBookingEntities()
-    teacherProfileData = fake.teacherProfile
-
-    const [createdSubject] = await db
-      .insert(subjects)
-      .values(fake.subject)
-      .returning()
-    subject = createdSubject
-
-    const [student] = await db
-      .insert(users)
-      .values(fake.studentUser)
-      .returning()
-    studentUser = student
-
-    await db.insert(profiles).values({ userId: student.id, ...fake.profile() })
-
-    const [teacher] = await db
-      .insert(users)
-      .values(fake.teacherUser)
-      .returning()
-    teacherUser = teacher
-
-    await db.insert(profiles).values({ userId: teacher.id, ...fake.profile() })
+afterAll(async () => {
+  if (bookingIds.length) {
+    await db.delete(bookings).where(inArray(bookings.id, bookingIds))
+  }
+  if (availabilityIds.length) {
     await db
-      .insert(teacherProfiles)
-      .values({ userId: teacher.id, ...fake.teacherProfile })
-  })
+      .delete(availabilities)
+      .where(inArray(availabilities.id, availabilityIds))
+  }
+  if (userIds.length) await db.delete(users).where(inArray(users.id, userIds))
+  if (subjectIds.length) {
+    await db.delete(subjects).where(inArray(subjects.id, subjectIds))
+  }
+  if (planIds.length) await db.delete(plans).where(inArray(plans.id, planIds))
+})
 
-  it('should return empty list of bookings when student has no bookings', async () => {
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(BASE_URL, {
-        headers: { cookie: `auth=${authToken}` },
-      })
+describe('Scheduling endpoints', () => {
+  it('returns future, chronological 60-minute slots and validates date ranges', async () => {
+    const { teacherProfile, availability } = await createFixtures()
+    const response = await request(
+      `/availabilities?teacherId=${teacherProfile.id}&startDate=${lessonDate}&endDate=${lessonDate}`
     )
     expect(response.status).toBe(200)
-
     const { data } = await response.json()
-    expect(Array.isArray(data)).toBe(true)
-    expect(data.length).toBe(0)
-  })
-
-  it('should return list of student bookings with teacher details', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    await db.insert(bookings).values({
-      studentId: studentUser.id,
-      teacherId: teacherUser.id,
-      subjectId: subject.id,
-      startAt,
-      endAt,
-      status: 'confirmed',
+    expect(data).toHaveLength(2)
+    expect(data[0]).toMatchObject({
+      availabilityId: availability.id,
+      teacherId: teacherProfile.id,
+      startAt: `${lessonDate}T09:00:00.000Z`,
+      endAt: `${lessonDate}T10:00:00.000Z`,
     })
+    expect(data[0].startAt < data[1].startAt).toBe(true)
 
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(BASE_URL, {
-        headers: { cookie: `auth=${authToken}` },
-      })
+    const invalidRange = await request(
+      `/availabilities?teacherId=${teacherProfile.id}&startDate=2025-02-30`
     )
-    expect(response.status).toBe(200)
-
-    const { data } = await response.json()
-    expect(Array.isArray(data)).toBe(true)
-    expect(data.length).toBe(1)
-    expect(data[0]).toHaveProperty('id')
-    expect(data[0]).toHaveProperty('name', subject.name)
-    expect(data[0]).toHaveProperty('status', 'confirmed')
+    expect(invalidRange.status).toBe(400)
   })
 
-  it('should retrieve a specific booking by id', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
+  it('books an available slot, enforces plan limits, scopes listings, and frees canceled slots', async () => {
+    const { student, teacher, teacherProfile, subject, availability, plan } =
+      await createFixtures()
+    const slotUrl = `/availabilities?teacherId=${teacherProfile.id}&startDate=${lessonDate}&endDate=${lessonDate}`
+    const slotsResponse = await request(slotUrl)
+    const { data: slots } = await slotsResponse.json()
 
-    const [booking] = await db
-      .insert(bookings)
-      .values({
-        studentId: studentUser.id,
-        teacherId: teacherUser.id,
-        subjectId: subject.id,
-        startAt,
-        endAt,
-        status: 'confirmed',
-      })
-      .returning()
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${booking.id}`, {
-        headers: { cookie: `auth=${authToken}` },
-      })
-    )
-
-    expect(response.status).toBe(200)
-
-    const { data } = await response.json()
-    expect(data).toHaveProperty('name', subject.name)
-    expect(data).toHaveProperty('status', 'confirmed')
-  })
-
-  it('should return 404 when booking does not exist', async () => {
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/9999`, {
-        headers: { cookie: `auth=${authToken}` },
-      })
-    )
-
-    expect(response.status).toBe(404)
-  })
-
-  it('should create a new booking successfully', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(BASE_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          cookie: `auth=${authToken}`,
-        },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          subjectId: subject.id,
-          startAt: startAt.toISOString(),
-          endAt: endAt.toISOString(),
-        }),
-      })
-    )
-    expect(response.status).toBe(201)
-
-    const { data } = await response.json()
-    expect(data).toHaveProperty('id')
-    expect(data).toHaveProperty('studentId', studentUser.id)
-    expect(data).toHaveProperty('status', 'pending')
-  })
-
-  it('should prevent booking when teacher already has overlapping booking', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    await db.insert(bookings).values({
-      studentId: studentUser.id,
-      teacherId: teacherUser.id,
+    const payload = {
+      teacherId: teacherProfile.id,
+      availabilityId: availability.id,
       subjectId: subject.id,
-      startAt,
-      endAt,
-      status: 'confirmed',
-    })
+      scheduledAt: slots[0].startAt,
+    }
+    const unauthenticated = await request('/bookings', jsonBody(payload))
+    expect(unauthenticated.status).toBe(401)
 
-    const authToken = await createAuthToken(studentUser.id)
-
-    const overlappingStart = new Date(startAt.getTime() + 1800000)
-    const overlappingEnd = new Date(endAt.getTime() + 1800000)
-
-    const response = await app.handle(
-      new Request(BASE_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          cookie: `auth=${authToken}`,
-        },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          subjectId: subject.id,
-          startAt: overlappingStart.toISOString(),
-          endAt: overlappingEnd.toISOString(),
-        }),
-      })
+    const createResponse = await authorizedRequest(
+      student.id,
+      '/bookings',
+      jsonBody(payload)
     )
-    expect(response.status).toBe(409)
-  })
+    expect(createResponse.status).toBe(201)
+    const created = await createResponse.json()
+    bookingIds.push(created.data.id)
 
-  it('should allow booking different teacher at same time', async () => {
-    const fake = generateFakeBookingEntities()
+    const remainingResponse = await request(slotUrl)
+    const { data: remainingSlots } = await remainingResponse.json()
+    expect(remainingSlots).toHaveLength(1)
+    expect(remainingSlots[0].startAt).toBe(slots[1].startAt)
 
-    const [anotherTeacher] = await db
-      .insert(users)
-      .values(fake.teacherUser)
-      .returning()
+    const outsider = await createUser('student')
     await db
-      .insert(profiles)
-      .values({ userId: anotherTeacher.id, ...fake.profile() })
-    await db
-      .insert(teacherProfiles)
-      .values({ userId: anotherTeacher.id, ...fake.teacherProfile })
+      .update(profiles)
+      .set({ planId: plan.id })
+      .where(eq(profiles.userId, outsider.id))
+    const conflictResponse = await authorizedRequest(
+      outsider.id,
+      '/bookings',
+      jsonBody(payload)
+    )
+    expect(conflictResponse.status).toBe(409)
 
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
+    const limitedResponse = await authorizedRequest(
+      student.id,
+      '/bookings',
+      jsonBody({ ...payload, scheduledAt: slots[1].startAt })
+    )
+    expect(limitedResponse.status).toBe(409)
 
-    await db.insert(bookings).values({
-      studentId: studentUser.id,
-      teacherId: teacherUser.id,
-      subjectId: subject.id,
-      startAt,
-      endAt,
-      status: 'confirmed',
+    const listResponse = await authorizedRequest(student.id, '/bookings')
+    const { data: listed, pagination } = await listResponse.json()
+    expect(listed).toHaveLength(1)
+    expect(pagination).toEqual({ hasMore: false, nextCursor: null })
+    expect(listed[0]).toMatchObject({
+      status: 'upcoming',
+      bookingStatus: 'pending',
+      subject: subject.name,
+      teacher: { fullName: 'Teacher Scheduling Test' },
     })
 
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(BASE_URL, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          cookie: `auth=${authToken}`,
-        },
-        body: JSON.stringify({
-          teacherId: anotherTeacher.id,
-          subjectId: subject.id,
-          startAt: startAt.toISOString(),
-          endAt: endAt.toISOString(),
-        }),
-      })
+    const privateBooking = await authorizedRequest(
+      teacher.id,
+      `/bookings/${created.data.id}`
     )
-    expect(response.status).toBe(201)
-  })
-
-  it('should update booking successfully', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    const [booking] = await db
-      .insert(bookings)
-      .values({
-        studentId: studentUser.id,
-        teacherId: teacherUser.id,
-        subjectId: subject.id,
-        startAt,
-        endAt,
-        status: 'pending',
-      })
-      .returning()
-
-    const newStartAt = new Date(startAt.getTime() + 86400000) // Avança 1 dia para evitar conflitos
-    const newEndAt = new Date(newStartAt.getTime() + 3600000)
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${booking.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          cookie: `auth=${authToken}`,
-        },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          subjectId: subject.id,
-          startAt: newStartAt.toISOString(),
-          endAt: newEndAt.toISOString(),
-        }),
-      })
+    expect(privateBooking.status).toBe(200)
+    const forbiddenBooking = await authorizedRequest(
+      outsider.id,
+      `/bookings/${created.data.id}`
     )
-    expect(response.status).toBe(200)
+    expect(forbiddenBooking.status).toBe(404)
 
-    const { data } = await response.json()
-    expect(data.startAt).toBeTruthy()
-  })
-
-  it('should prevent update when new time slot causes overlap with another booking', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    const [booking1] = await db
-      .insert(bookings)
-      .values({
-        studentId: studentUser.id,
-        teacherId: teacherUser.id,
-        subjectId: subject.id,
-        startAt,
-        endAt,
-        status: 'pending',
-      })
-      .returning()
-
-    const conflictStart = new Date(startAt.getTime() + 7200000)
-    const conflictEnd = new Date(conflictStart.getTime() + 3600000)
-
-    await db.insert(bookings).values({
-      studentId: studentUser.id,
-      teacherId: teacherUser.id,
-      subjectId: subject.id,
-      startAt: conflictStart,
-      endAt: conflictEnd,
-      status: 'confirmed',
-    })
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const overlappingStart = new Date(conflictStart.getTime() + 1800000)
-    const overlappingEnd = new Date(conflictEnd.getTime() + 1800000)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${booking1.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          cookie: `auth=${authToken}`,
-        },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          subjectId: subject.id,
-          startAt: overlappingStart.toISOString(),
-          endAt: overlappingEnd.toISOString(),
-        }),
-      })
+    const forbiddenCancel = await authorizedRequest(
+      outsider.id,
+      `/bookings/${created.data.id}/cancel`,
+      { method: 'PATCH' }
     )
-    expect(response.status).toBe(409)
-  })
+    expect(forbiddenCancel.status).toBe(403)
 
-  it('should allow updating booking to same time slot', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    const [booking] = await db
-      .insert(bookings)
-      .values({
-        studentId: studentUser.id,
-        teacherId: teacherUser.id,
-        subjectId: subject.id,
-        startAt,
-        endAt,
-        status: 'pending',
-      })
-      .returning()
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${booking.id}`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          cookie: `auth=${authToken}`,
-        },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          subjectId: subject.id,
-          startAt: startAt.toISOString(),
-          endAt: endAt.toISOString(),
-        }),
-      })
+    const cancelResponse = await authorizedRequest(
+      student.id,
+      `/bookings/${created.data.id}/cancel`,
+      { method: 'PATCH' }
     )
-    expect(response.status).toBe(200)
-  })
+    expect(cancelResponse.status).toBe(200)
+    expect((await cancelResponse.json()).data.status).toBe('cancelled')
 
-  it('should return 404 when updating non-existent booking', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/9999`, {
-        method: 'PUT',
-        headers: {
-          'Content-Type': 'application/json',
-          cookie: `auth=${authToken}`,
-        },
-        body: JSON.stringify({
-          teacherId: teacherUser.id,
-          subjectId: subject.id,
-          startAt: startAt.toISOString(),
-          endAt: endAt.toISOString(),
-        }),
-      })
-    )
-    expect(response.status).toBe(404)
-  })
-
-  it('should delete booking successfully', async () => {
-    const startAt = faker.date.future()
-    const endAt = new Date(startAt.getTime() + 3600000)
-
-    const [booking] = await db
-      .insert(bookings)
-      .values({
-        studentId: studentUser.id,
-        teacherId: teacherUser.id,
-        subjectId: subject.id,
-        startAt,
-        endAt,
-        status: 'pending',
-      })
-      .returning()
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/${booking.id}`, {
-        method: 'DELETE',
-        headers: { cookie: `auth=${authToken}` },
-      })
-    )
-    expect(response.status).toBe(200)
-
-    const { data } = await response.json()
-    expect(data.id).toBe(booking.id)
-  })
-
-  it('should return 404 when deleting non-existent booking', async () => {
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(`${BASE_URL}/9999`, {
-        method: 'DELETE',
-        headers: { cookie: `auth=${authToken}` },
-      })
-    )
-    expect(response.status).toBe(404)
-  })
-
-  it('should list bookings ordered by creation time', async () => {
-    const startAt1 = faker.date.future()
-    const endAt1 = new Date(startAt1.getTime() + 3600000)
-
-    const startAt2 = new Date(startAt1.getTime() + 86400000)
-    const endAt2 = new Date(startAt2.getTime() + 3600000)
-
-    await db.insert(bookings).values({
-      studentId: studentUser.id,
-      teacherId: teacherUser.id,
-      subjectId: subject.id,
-      startAt: startAt1,
-      endAt: endAt1,
-      status: 'pending',
-    })
-
-    await db.insert(bookings).values({
-      studentId: studentUser.id,
-      teacherId: teacherUser.id,
-      subjectId: subject.id,
-      startAt: startAt2,
-      endAt: endAt2,
-      status: 'confirmed',
-    })
-
-    const authToken = await createAuthToken(studentUser.id)
-
-    const response = await app.handle(
-      new Request(BASE_URL, {
-        headers: { cookie: `auth=${authToken}` },
-      })
-    )
-    expect(response.status).toBe(200)
-
-    const { data } = await response.json()
-    expect(data.length).toBe(2)
+    const availableAgain = await request(slotUrl)
+    const { data: freedSlots } = await availableAgain.json()
+    expect(freedSlots).toHaveLength(2)
   })
 })

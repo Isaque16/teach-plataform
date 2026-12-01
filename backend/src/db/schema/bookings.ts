@@ -4,7 +4,12 @@ import { users } from './users'
 import { subjects } from './subjects'
 import { relations } from 'drizzle-orm'
 import { createId } from '@paralleldrive/cuid2'
-import { createInsertSchema, createSelectSchema, createUpdateSchema } from 'drizzle-typebox'
+import {
+  createInsertSchema,
+  createSelectSchema,
+  createUpdateSchema,
+} from 'drizzle-typebox'
+import { availabilities } from './availabilities'
 
 const bookingStatusEnum = pgEnum('booking_status', [
   'pending',
@@ -26,6 +31,9 @@ const bookings = pgTable('bookings', {
   subjectId: text('subject_id')
     .references(() => subjects.id)
     .notNull(),
+  availabilityId: text('availability_id').references(() => availabilities.id, {
+    onDelete: 'set null',
+  }),
   startAt: timestamp('start_at', { withTimezone: true }).notNull(),
   endAt: timestamp('end_at', { withTimezone: true }).notNull(),
   status: bookingStatusEnum('status').default('pending').notNull(),
@@ -37,6 +45,10 @@ const bookingsInsertSchema = createInsertSchema(bookings)
 const bookingsUpdateSchema = createUpdateSchema(bookings)
 
 const bookingsRelation = relations(bookings, ({ one }) => ({
+  availability: one(availabilities, {
+    fields: [bookings.availabilityId],
+    references: [availabilities.id],
+  }),
   subject: one(subjects, {
     fields: [bookings.subjectId],
     references: [subjects.id],
@@ -45,4 +57,11 @@ const bookingsRelation = relations(bookings, ({ one }) => ({
   student: one(users, { fields: [bookings.studentId], references: [users.id] }),
 }))
 
-export { bookings, bookingStatusEnum, bookingsSelectSchema, bookingsInsertSchema, bookingsUpdateSchema, bookingsRelation }
+export {
+  bookings,
+  bookingStatusEnum,
+  bookingsSelectSchema,
+  bookingsInsertSchema,
+  bookingsUpdateSchema,
+  bookingsRelation,
+}

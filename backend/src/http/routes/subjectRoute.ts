@@ -1,7 +1,7 @@
 import { Elysia, NotFoundError, t } from 'elysia'
 import db from '@/db/connection'
-import { subjects } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import { subjects, teacherProfiles, teacherSubjects } from '@/db/schema'
+import { asc, countDistinct, desc, eq } from 'drizzle-orm'
 
 const subjectRoute = new Elysia({ prefix: '/subjects' })
   .onError(({ code, status, params }) => {
@@ -12,20 +12,31 @@ const subjectRoute = new Elysia({ prefix: '/subjects' })
     }
   })
 
-  .get('', () =>
-    db
+  .get('', async ({ set }) => {
+    set.headers['cache-control'] = 'public, max-age=3600'
+
+    return db
       .select({
+        id: subjects.id,
         name: subjects.name,
         slug: subjects.slug,
+        teacherCount: countDistinct(teacherProfiles.id),
       })
       .from(subjects)
-  )
+      .leftJoin(teacherSubjects, eq(teacherSubjects.subjectId, subjects.id))
+      .leftJoin(
+        teacherProfiles,
+        eq(teacherProfiles.userId, teacherSubjects.teacherId)
+      )
+      .groupBy(subjects.id)
+      .orderBy(desc(countDistinct(teacherProfiles.id)), asc(subjects.name))
+  })
 
   .get(
     '/:slug',
     async ({ params: { slug }, status }) => {
       const subject = await db.query.subjects.findFirst({
-        where: (field, { eq }) => eq(field.slug, slug)
+        where: (field, { eq }) => eq(field.slug, slug),
       })
 
       if (!subject) {

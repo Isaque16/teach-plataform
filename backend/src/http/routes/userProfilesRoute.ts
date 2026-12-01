@@ -1,5 +1,5 @@
 import { Elysia, t, type Static } from 'elysia'
-import { eq } from 'drizzle-orm'
+import { and, eq } from 'drizzle-orm'
 
 import db from '@/db/connection'
 import { plans, profiles } from '@/db/schema'
@@ -32,11 +32,25 @@ async function saveProfile(userId: string, body: ProfileBody) {
     }
   }
 
+  if (
+    existing &&
+    body.planId !== undefined &&
+    body.planId !== existing.planId
+  ) {
+    return {
+      status: 422 as const,
+      body: {
+        code: 'USE_STUDENT_PLAN_ENDPOINT' as const,
+        message: 'Change your plan through PUT /api/students/:id/plan.',
+      },
+    }
+  }
+
   if (body.planId) {
     const [plan] = await db
       .select({ id: plans.id })
       .from(plans)
-      .where(eq(plans.id, body.planId))
+      .where(and(eq(plans.id, body.planId), eq(plans.isActive, true)))
       .limit(1)
 
     if (!plan) {
@@ -44,7 +58,7 @@ async function saveProfile(userId: string, body: ProfileBody) {
         status: 422 as const,
         body: {
           code: 'INVALID_PLAN' as const,
-          message: 'The selected plan does not exist.',
+          message: 'The selected plan does not exist or is inactive.',
         },
       }
     }
