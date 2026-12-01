@@ -313,7 +313,7 @@ export default function UserProfilePage() {
 
   return (
     <div>
-      <h1>{profile?.name}</h1>
+      <h1>{profile?.profile?.name}</h1>
       <p>{profile?.email}</p>
       
       <section>
@@ -539,4 +539,3 @@ Content-Type: application/json
 
 **Última Atualização**: October 3, 2026
 **Desenvolvido por**: GitHub Copilot
-

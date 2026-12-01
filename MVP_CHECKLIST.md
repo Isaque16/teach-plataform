@@ -5,7 +5,7 @@
 ---
 
 ## FASE 1: AUTENTICAÇÃO & FUNDAÇÃO
-**Tempo**: ~1-2 semanas | **Status**: 🔴 Não iniciado
+**Tempo**: ~1-2 semanas | **Status**: 🟡 Em andamento
 
 ### BACKEND TASKS - FASE 1
 
@@ -17,44 +17,44 @@
   - [X] Enviar email
   - [X] Rate limiting
   
-- [ ] Task 1.2: Email Verification (3h)
-  - [ ] Validar token JWT
-  - [ ] Buscar ou criar usuário
-  - [ ] Definir tipo (student/teacher)
-  - [ ] Retornar JWT de sessão
-  - [ ] Cookie seguro
+- [X] Task 1.2: Email Verification (3h)
+  - [X] Validar token JWT
+  - [X] Buscar ou criar usuário
+  - [X] Definir tipo (student/teacher)
+  - [X] Retornar JWT de sessão
+  - [X] Cookie seguro
 
-- [ ] Task 1.3: Auth Middleware (2h)
-  - [ ] Extrair token de header
-  - [ ] Validar JWT
-  - [ ] Adicionar user ao context
-  - [ ] Rejeitar se inválido
+- [X] Task 1.3: Auth Middleware (2h)
+  - [X] Extrair token de header
+  - [X] Validar JWT
+  - [X] Adicionar user ao context
+  - [X] Rejeitar se inválido
 
 #### Prioridade 2️⃣: User Profiles
-- [ ] Task 1.4: GET /api/profile (2h)
-  - [ ] Retornar user autenticado
-  - [ ] Incluir relacionamentos
-  - [ ] Incluir plano
+- [X] Task 1.4: GET /api/profile (2h)
+  - [X] Retornar user autenticado
+  - [X] Incluir relacionamentos
+  - [X] Incluir plano
 
-- [ ] Task 1.5: Student Profile Creation (3h)
-  - [ ] POST/PUT /api/profile
-  - [ ] Validar dados
-  - [ ] Criar/atualizar profile
-  - [ ] Selecionar plano
+- [X] Task 1.5: Student Profile Creation (3h)
+  - [X] POST/PUT /api/profile
+  - [X] Validar dados
+  - [X] Criar/atualizar profile
+  - [X] Selecionar plano
 
-- [ ] Task 1.6: Teacher Profile Creation (4h)
-  - [ ] POST/PUT /api/teachers
-  - [ ] Validar subjects
-  - [ ] Validar hourlyRate
-  - [ ] Criar relacionamentos
+- [X] Task 1.6: Teacher Profile Creation (4h)
+  - [X] POST/PUT /api/teachers
+  - [X] Validar subjects
+  - [X] Validar hourlyRate
+  - [X] Criar relacionamentos
 
 #### Prioridade 3️⃣: Testes
-- [ ] Task 1.7: Testar Auth Flow (2h)
-  - [ ] Registrar usuário
-  - [ ] Receber link
-  - [ ] Clicar link
-  - [ ] Obter JWT
-  - [ ] Usar em endpoints
+- [X] Task 1.7: Testar Auth Flow (2h)
+  - [X] Registrar usuário
+  - [X] Receber link
+  - [X] Clicar link
+  - [X] Obter JWT
+  - [X] Usar em endpoints
 
 **SUBTOTAL BACKEND FASE 1**: ~20 horas
 

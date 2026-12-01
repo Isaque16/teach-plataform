@@ -438,10 +438,13 @@ USERS
 PROFILES
 ├─ id (PK)
 ├─ userId (FK → USERS)
-├─ name
+├─ firstName
+├─ lastName
 ├─ bio
-├─ avatar (URL)
-└─ rating (calculated)
+├─ avatarUrl
+├─ country
+├─ timezone
+└─ planId (optional FK → PLANS; used by students)
 
 TEACHERS (extends PROFILES)
 ├─ hourlyRate
@@ -451,7 +454,6 @@ TEACHERS (extends PROFILES)
    └─ bookings
 
 STUDENTS (extends PROFILES)
-├─ planId (FK → PLANS)
 ├─ lessonsUsedThisMonth
 └─ Relationships:
    └─ bookings
@@ -679,4 +681,3 @@ O Teach Platform MVP é um sistema completo de conexão entre alunos e professor
 **Documento Criado**: October 3, 2026  
 **Versão**: 1.0  
 **Status**: 🟢 Pronto para Referência  
-

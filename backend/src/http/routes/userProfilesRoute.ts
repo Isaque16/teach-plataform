@@ -1,80 +1,113 @@
-import { Elysia, NotFoundError, t } from 'elysia'
-import db from '@/db/connection'
-import { users, profiles } from '@/db/schema'
+import { Elysia, t, type Static } from 'elysia'
 import { eq } from 'drizzle-orm'
 
-const userProfilesRoute = new Elysia({ prefix: '/profiles' })
-  .post(
-    '/signup',
-    async ({ body, status }) => {
-      const { firstName, lastName, country, bio, email, role } = body
+import db from '@/db/connection'
+import { plans, profiles } from '@/db/schema'
+import { auth } from '@/http/auth'
+import { profileFieldsSchema, resolveProfileValues } from '@/http/lib/profile'
 
-      const values = role ? { email, role } : { email }
-      const [user] = await db.insert(users).values(values).returning()
+const profileBodySchema = t.Intersect([
+  profileFieldsSchema,
+  t.Object({
+    planId: t.Optional(t.Union([t.String({ minLength: 1 }), t.Null()])),
+  }),
+])
 
-      const [profile] = await db
-        .insert(profiles)
-        .values({
-          userId: user.id,
-          firstName,
-          lastName,
-          country,
-          bio,
-        })
-        .returning()
+type ProfileBody = Static<typeof profileBodySchema>
 
-      return status(201, {
-        user,
-        profile,
-      })
-    },
-    {
-      body: t.Object({
-        firstName: t.String(),
-        lastName: t.String(),
-        country: t.String({ length: 100 }),
-        bio: t.Optional(t.String({ maxLength: 500 })),
-        email: t.String({ format: 'email' }),
-        role: t.Optional(
-          t.Enum({ student: 'student', teacher: 'teacher', admin: 'admin' })
-        ),
-      }),
+async function saveProfile(userId: string, body: ProfileBody) {
+  const existing = await db.query.profiles.findFirst({
+    where: (fields, { eq }) => eq(fields.userId, userId),
+  })
+  const values = resolveProfileValues(userId, body, existing)
+
+  if (!values) {
+    return {
+      status: 422 as const,
+      body: {
+        code: 'INVALID_PROFILE_NAME' as const,
+        message:
+          'Provide a name with each name part no longer than 100 characters.',
+      },
     }
-  )
-  .put(
-    '/:id',
-    async ({ params, body, status }) => {
-      const { id } = params
-      const { firstName, lastName, country, bio } = body
+  }
 
-      const [profile] = await db
-        .update(profiles)
-        .set({
-          firstName,
-          lastName,
-          country,
-          bio,
+  if (body.planId) {
+    const [plan] = await db
+      .select({ id: plans.id })
+      .from(plans)
+      .where(eq(plans.id, body.planId))
+      .limit(1)
+
+    if (!plan) {
+      return {
+        status: 422 as const,
+        body: {
+          code: 'INVALID_PLAN' as const,
+          message: 'The selected plan does not exist.',
+        },
+      }
+    }
+  }
+
+  const [profile] = await db
+    .insert(profiles)
+    .values({
+      ...values,
+      planId:
+        body.planId === undefined ? (existing?.planId ?? null) : body.planId,
+    })
+    .onConflictDoUpdate({
+      target: profiles.userId,
+      set: {
+        firstName: values.firstName,
+        lastName: values.lastName,
+        avatarUrl: values.avatarUrl,
+        country: values.country,
+        timezone: values.timezone,
+        bio: values.bio,
+        ...(body.planId !== undefined ? { planId: body.planId } : {}),
+      },
+    })
+    .returning()
+
+  return {
+    status: (existing ? 200 : 201) as 200 | 201,
+    body: { profile },
+  }
+}
+
+const userProfilesRoute = new Elysia({ prefix: '/profile' })
+  .use(auth)
+  .post(
+    '',
+    async ({ body, user, status }) => {
+      if (user.role !== 'student') {
+        return status(403, {
+          code: 'FORBIDDEN' as const,
+          message: 'Only students can create or update a student profile.',
         })
-        .where(eq(profiles.id, id))
-        .returning()
-
-      if (!profile) {
-        throw new NotFoundError(`Perfil com ID ${id} não encontrado`)
       }
 
-      return status(200, profile)
+      const result = await saveProfile(user.id, body)
+      return status(result.status, result.body)
     },
-    {
-      params: t.Object({
-        id: t.String(),
-      }),
-      body: t.Object({
-        firstName: t.String(),
-        lastName: t.String(),
-        country: t.String({ length: 100 }),
-        bio: t.Optional(t.String({ maxLength: 500 })),
-      }),
-    }
+    { body: profileBodySchema, auth: true }
+  )
+  .put(
+    '',
+    async ({ body, user, status }) => {
+      if (user.role !== 'student') {
+        return status(403, {
+          code: 'FORBIDDEN' as const,
+          message: 'Only students can create or update a student profile.',
+        })
+      }
+
+      const result = await saveProfile(user.id, body)
+      return status(result.status, result.body)
+    },
+    { body: profileBodySchema, auth: true }
   )
 
 export default userProfilesRoute

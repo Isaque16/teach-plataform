@@ -1,10 +1,166 @@
-import { Elysia, NotFoundError, t } from 'elysia'
+import { Elysia, NotFoundError, t, type Static } from 'elysia'
+import { and, eq, inArray } from 'drizzle-orm'
 import db from '@/db/connection'
-import { eq } from 'drizzle-orm'
-import { teacherProfiles } from '@/db/schema'
+import {
+  profiles,
+  subjects,
+  teacherProfiles,
+  teacherSubjects,
+} from '@/db/schema'
+import { auth } from '@/http/auth'
+import { profileFieldsSchema, resolveProfileValues } from '@/http/lib/profile'
 import { buildCursorResponse, getCursorPagination } from '@/http/pagination'
 
+const teacherProfileBodySchema = t.Intersect([
+  profileFieldsSchema,
+  t.Object({
+    hourlyRate: t.Optional(
+      t.Union([
+        t.Number({ minimum: 0.01 }),
+        t.String({ pattern: '^\\d+(?:\\.\\d{1,2})?$' }),
+      ])
+    ),
+    bioVideoUrl: t.Optional(t.Union([t.String({ format: 'uri' }), t.Null()])),
+    subjects: t.Optional(t.Array(t.String({ minLength: 1 }))),
+  }),
+])
+
+type TeacherProfileBody = Static<typeof teacherProfileBodySchema>
+
+async function saveTeacherProfile(userId: string, body: TeacherProfileBody) {
+  return db.transaction(async (tx) => {
+    const [existingProfile, existingTeacher] = await Promise.all([
+      tx.query.profiles.findFirst({
+        where: (fields, { eq }) => eq(fields.userId, userId),
+      }),
+      tx.query.teacherProfiles.findFirst({
+        where: (fields, { eq }) => eq(fields.userId, userId),
+      }),
+    ])
+    const profileValues = resolveProfileValues(userId, body, existingProfile)
+
+    if (!profileValues) {
+      return {
+        status: 422 as const,
+        body: {
+          code: 'INVALID_PROFILE_NAME' as const,
+          message:
+            'Provide a name with each name part no longer than 100 characters.',
+        },
+      }
+    }
+
+    const hourlyRate =
+      body.hourlyRate === undefined
+        ? existingTeacher?.hourlyRate
+        : String(body.hourlyRate)
+
+    if (!hourlyRate || Number(hourlyRate) <= 0) {
+      return {
+        status: 422 as const,
+        body: {
+          code: 'HOURLY_RATE_REQUIRED' as const,
+          message:
+            'Provide a positive hourly rate to create your teacher profile.',
+        },
+      }
+    }
+
+    let selectedSubjects:
+      { id: string; name: string; slug: string }[] | undefined
+    if (body.subjects !== undefined) {
+      const requestedSlugs = [...new Set(body.subjects)]
+      selectedSubjects =
+        requestedSlugs.length === 0
+          ? []
+          : await tx
+              .select({
+                id: subjects.id,
+                name: subjects.name,
+                slug: subjects.slug,
+              })
+              .from(subjects)
+              .where(inArray(subjects.slug, requestedSlugs))
+
+      const existingSlugs = new Set(
+        selectedSubjects.map((subject) => subject.slug)
+      )
+      const unknownSlugs = requestedSlugs.filter(
+        (slug) => !existingSlugs.has(slug)
+      )
+      if (unknownSlugs.length > 0) {
+        return {
+          status: 422 as const,
+          body: {
+            code: 'INVALID_SUBJECTS' as const,
+            message: 'One or more selected subjects do not exist.',
+            subjects: unknownSlugs,
+          },
+        }
+      }
+    }
+
+    const [profile] = await tx
+      .insert(profiles)
+      .values(profileValues)
+      .onConflictDoUpdate({
+        target: profiles.userId,
+        set: {
+          firstName: profileValues.firstName,
+          lastName: profileValues.lastName,
+          avatarUrl: profileValues.avatarUrl,
+          country: profileValues.country,
+          timezone: profileValues.timezone,
+          bio: profileValues.bio,
+        },
+      })
+      .returning()
+
+    const [teacher] = await tx
+      .insert(teacherProfiles)
+      .values({
+        userId,
+        hourlyRate,
+        bioVideoUrl:
+          body.bioVideoUrl === undefined
+            ? (existingTeacher?.bioVideoUrl ?? null)
+            : body.bioVideoUrl,
+      })
+      .onConflictDoUpdate({
+        target: teacherProfiles.userId,
+        set: {
+          hourlyRate,
+          ...(body.bioVideoUrl !== undefined
+            ? { bioVideoUrl: body.bioVideoUrl }
+            : {}),
+        },
+      })
+      .returning()
+
+    if (selectedSubjects !== undefined) {
+      await tx
+        .delete(teacherSubjects)
+        .where(eq(teacherSubjects.teacherId, userId))
+
+      if (selectedSubjects.length > 0) {
+        await tx.insert(teacherSubjects).values(
+          selectedSubjects.map((subject) => ({
+            teacherId: userId,
+            subjectId: subject.id,
+          }))
+        )
+      }
+    }
+
+    return {
+      status: (existingTeacher ? 200 : 201) as 200 | 201,
+      body: { data: { profile, teacher, subjects: selectedSubjects } },
+    }
+  })
+}
+
 const teachersRoute = new Elysia({ prefix: '/teachers' })
+  .use(auth)
   .onError(({ code, status, params }) => {
     if (code === 'NOT_FOUND') {
       return status(404, { message: `Teacher with ID ${params.id} not found` })
@@ -149,75 +305,85 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
 
   .post(
     '',
-    async ({ body, status }) => {
-      try {
-        const [newTeacher] = await db
-          .insert(teacherProfiles)
-          .values({
-            userId: body.userId,
-            hourlyRate: body.hourlyRate.toString(),
-            bioVideoUrl: body.bioVideoUrl,
-          })
-          .returning()
-
-        return status(201, {
-          message: 'Teacher profile created successfully',
-          data: newTeacher,
-        })
-      } catch {
-        return status(400, {
-          message:
-            'Error trying to create teacher profile. Please check the provided data.',
+    async ({ body, user, status }) => {
+      if (user.role !== 'teacher') {
+        return status(403, {
+          code: 'FORBIDDEN' as const,
+          message: 'Only teachers can create or update a teacher profile.',
         })
       }
+
+      const result = await saveTeacherProfile(user.id, body)
+      return status(result.status, result.body)
     },
-    {
-      body: t.Object({
-        userId: t.String(),
-        hourlyRate: t.Number(),
-        bioVideoUrl: t.Optional(t.String()),
-      }),
-    }
+    { body: teacherProfileBodySchema, auth: true }
+  )
+
+  .put(
+    '',
+    async ({ body, user, status }) => {
+      if (user.role !== 'teacher') {
+        return status(403, {
+          code: 'FORBIDDEN' as const,
+          message: 'Only teachers can create or update a teacher profile.',
+        })
+      }
+
+      const result = await saveTeacherProfile(user.id, body)
+      return status(result.status, result.body)
+    },
+    { body: teacherProfileBodySchema, auth: true }
   )
 
   .put(
     '/:id',
-    async ({ params, body, status }) => {
-      const [updatedTeacher] = await db
-        .update(teacherProfiles)
-        .set({
-          hourlyRate: body.hourlyRate ? body.hourlyRate.toString() : undefined,
-          bioVideoUrl: body.bioVideoUrl,
+    async ({ params, body, user, status }) => {
+      if (user.role !== 'teacher') {
+        return status(403, {
+          code: 'FORBIDDEN' as const,
+          message: 'Only teachers can update a teacher profile.',
         })
-        .where(eq(teacherProfiles.id, params.id))
-        .returning()
+      }
 
-      if (!updatedTeacher) {
+      const teacher = await db.query.teacherProfiles.findFirst({
+        where: (fields, { and, eq }) =>
+          and(eq(fields.id, params.id), eq(fields.userId, user.id)),
+      })
+
+      if (!teacher) {
         throw new NotFoundError()
       }
 
-      return status(200, {
-        message: 'Teacher updated successfully',
-        data: updatedTeacher,
-      })
+      const result = await saveTeacherProfile(user.id, body)
+      return status(result.status, result.body)
     },
     {
       params: t.Object({
         id: t.String(),
       }),
-      body: t.Object({
-        hourlyRate: t.Optional(t.Number()),
-        bioVideoUrl: t.Optional(t.String()),
-      }),
+      body: teacherProfileBodySchema,
+      auth: true,
     }
   )
 
   .delete(
     '/:id',
-    async ({ params, status }) => {
+    async ({ params, user, status }) => {
+      if (user.role !== 'teacher') {
+        return status(403, {
+          code: 'FORBIDDEN' as const,
+          message: 'Only teachers can delete a teacher profile.',
+        })
+      }
+
       const [deletedTeacher] = await db
         .delete(teacherProfiles)
-        .where(eq(teacherProfiles.id, params.id))
+        .where(
+          and(
+            eq(teacherProfiles.id, params.id),
+            eq(teacherProfiles.userId, user.id)
+          )
+        )
         .returning()
 
       if (!deletedTeacher) {
@@ -233,6 +399,7 @@ const teachersRoute = new Elysia({ prefix: '/teachers' })
       params: t.Object({
         id: t.String(),
       }),
+      auth: true,
     }
   )
 

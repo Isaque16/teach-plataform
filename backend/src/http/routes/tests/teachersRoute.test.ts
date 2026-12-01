@@ -105,7 +105,7 @@ describe('Teachers Router', () => {
     expect(error.message).toBe('Teacher with ID 9999 not found')
   })
 
-  it('should create a new teacher profile', async () => {
+  it('should require authentication to create a teacher profile', async () => {
     const fake = generateFakeTeacherData()
 
     const [newUser] = await db.insert(users).values(fake.user).returning()
@@ -115,21 +115,18 @@ describe('Teachers Router', () => {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: newUser.id,
+          name: `${fake.profile.firstName} ${fake.profile.lastName}`,
           hourlyRate: Number(fake.teacherProfile.hourlyRate),
           bioVideoUrl: fake.teacherProfile.bioVideoUrl,
         }),
       })
     )
 
-    expect(response.status).toBe(201)
-
-    const { message, data } = await response.json()
-    expect(message).toBe('Teacher profile created successfully')
-    expect(data).toHaveProperty('id')
+    expect(newUser).toHaveProperty('id')
+    expect(response.status).toBe(401)
   })
 
-  it('should update a teacher profile', async () => {
+  it('should require authentication to update a teacher profile', async () => {
     const fake = generateFakeTeacherData()
 
     const response = await app.handle(
@@ -137,23 +134,22 @@ describe('Teachers Router', () => {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          userId: sharedTeacherUser.id,
           hourlyRate: Number(fake.teacherProfile.hourlyRate),
           bioVideoUrl: fake.teacherProfile.bioVideoUrl,
         }),
       })
     )
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(401)
   })
 
-  it('should delete a teacher profile', async () => {
+  it('should require authentication to delete a teacher profile', async () => {
     const response = await app.handle(
       new Request(`${BASE_URL}/${sharedTeacherProfile.id}`, {
         method: 'DELETE',
       })
     )
 
-    expect(response.status).toBe(200)
+    expect(response.status).toBe(401)
   })
 })
