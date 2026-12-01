@@ -73,6 +73,22 @@ export default function Navbar() {
             <Link to="/profile" className="btn btn-ghost font-semibold">
               My profile
             </Link>
+            {user.role === 'student' && (
+              <Link
+                to="/student/bookings"
+                className="btn btn-ghost font-semibold"
+              >
+                My lessons
+              </Link>
+            )}
+            {user.role === 'teacher' && (
+              <Link
+                to="/teacher/bookings"
+                className="btn btn-ghost font-semibold"
+              >
+                Lessons
+              </Link>
+            )}
             <span className="max-w-48 truncate text-sm text-blue-gray">
               {user.email}
             </span>
@@ -171,6 +187,24 @@ export default function Navbar() {
                   >
                     My profile
                   </Link>
+                  {user.role === 'student' && (
+                    <Link
+                      to="/student/bookings"
+                      onClick={() => setIsOpen(false)}
+                      className="btn btn-ghost font-semibold text-lg"
+                    >
+                      My lessons
+                    </Link>
+                  )}
+                  {user.role === 'teacher' && (
+                    <Link
+                      to="/teacher/bookings"
+                      onClick={() => setIsOpen(false)}
+                      className="btn btn-ghost font-semibold text-lg"
+                    >
+                      Lessons
+                    </Link>
+                  )}
                   <span className="truncate text-center text-sm text-blue-gray">
                     {user.email}
                   </span>

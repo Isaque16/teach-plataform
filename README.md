@@ -130,6 +130,8 @@ POST /api/authenticate-from-link      # Confirm authentication
 GET  /api/profile                     # User profile
 GET  /api/bookings                    # Scheduled lessons
 POST /api/bookings                    # Schedule lesson
+PATCH /api/bookings/:id/confirm       # Teacher confirms a lesson
+PATCH /api/bookings/:id/cancel        # Cancel a lesson
 POST /api/reviews                     # Evaluate teacher
 POST /api/sign-out                    # Logout
 ```
@@ -375,4 +377,3 @@ cd frontend && npm run dev        # Frontend (port 8080)
 ---
 
 **Explore the platform and start contributing!** 🚀
-

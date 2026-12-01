@@ -231,24 +231,24 @@
 
 #### Prioridade 2️⃣: Agendamento
 
-- [ ] Task 4.3: BookingCalendar Component (4h)
-  - [ ] Mostrar calendário
-  - [ ] Destacar datas com slots
-  - [ ] Clicar abre time slots
-  - [ ] Dialog de confirmação
-  - [ ] Mostrar preço
+- [x] Task 4.3: BookingCalendar Component (4h)
+  - [x] Mostrar calendário
+  - [x] Destacar datas com slots
+  - [x] Clicar abre time slots
+  - [x] Dialog de confirmação
+  - [x] Mostrar preço
 
-- [ ] Task 4.4: StudentBookingsPage (3h)
-  - [ ] Protegido (students only)
-  - [ ] Upcoming/Completed/Cancelled
-  - [ ] Botão Cancel
-  - [ ] Link para avaliar
+- [x] Task 4.4: StudentBookingsPage (3h)
+  - [x] Protegido (students only)
+  - [x] Upcoming/Completed/Cancelled
+  - [x] Botão Cancel
+  - [x] Link para avaliar
 
-- [ ] Task 4.5: TeacherBookingsPage (3h)
-  - [ ] Protegido (teachers only)
-  - [ ] Com alunos
-  - [ ] Status
-  - [ ] Confirmar disponibilidade
+- [x] Task 4.5: TeacherBookingsPage (3h)
+  - [x] Protegido (teachers only)
+  - [x] Com alunos
+  - [x] Status
+  - [x] Confirmar disponibilidade
 
 #### Prioridade 3️⃣: Reviews
 

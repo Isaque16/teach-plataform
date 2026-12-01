@@ -221,7 +221,11 @@ describe('Scheduling endpoints', () => {
       status: 'upcoming',
       bookingStatus: 'pending',
       subject: subject.name,
-      teacher: { fullName: 'Teacher Scheduling Test' },
+      teacher: {
+        fullName: 'Teacher Scheduling Test',
+        userId: teacher.id,
+        profileId: teacherProfile.id,
+      },
     })
 
     const privateBooking = await authorizedRequest(
@@ -253,5 +257,36 @@ describe('Scheduling endpoints', () => {
     const availableAgain = await request(slotUrl)
     const { data: freedSlots } = await availableAgain.json()
     expect(freedSlots).toHaveLength(2)
+
+    const secondBookingResponse = await authorizedRequest(
+      outsider.id,
+      '/bookings',
+      jsonBody({ ...payload, scheduledAt: freedSlots[0].startAt })
+    )
+    expect(secondBookingResponse.status).toBe(201)
+    const secondBooking = await secondBookingResponse.json()
+    bookingIds.push(secondBooking.data.id)
+
+    const forbiddenConfirm = await authorizedRequest(
+      outsider.id,
+      `/bookings/${secondBooking.data.id}/confirm`,
+      { method: 'PATCH' }
+    )
+    expect(forbiddenConfirm.status).toBe(403)
+
+    const confirmResponse = await authorizedRequest(
+      teacher.id,
+      `/bookings/${secondBooking.data.id}/confirm`,
+      { method: 'PATCH' }
+    )
+    expect(confirmResponse.status).toBe(200)
+    expect((await confirmResponse.json()).data.bookingStatus).toBe('confirmed')
+
+    const duplicateConfirm = await authorizedRequest(
+      teacher.id,
+      `/bookings/${secondBooking.data.id}/confirm`,
+      { method: 'PATCH' }
+    )
+    expect(duplicateConfirm.status).toBe(409)
   })
 })

@@ -21,6 +21,8 @@ import {
 const bookingQueryConfig = {
   columns: {
     id: true,
+    studentId: true,
+    teacherId: true,
     startAt: true,
     endAt: true,
     status: true,
@@ -40,7 +42,7 @@ const bookingQueryConfig = {
           columns: { firstName: true, lastName: true, avatarUrl: true },
         },
         teacherProfile: {
-          columns: { isVerified: true, averageRating: true },
+          columns: { id: true, isVerified: true, averageRating: true },
         },
       },
     },
@@ -49,6 +51,8 @@ const bookingQueryConfig = {
 
 function formatBooking(booking: {
   id: string
+  studentId: string
+  teacherId: string
   startAt: Date
   endAt: Date
   status: 'pending' | 'confirmed' | 'canceled' | 'completed'
@@ -67,6 +71,7 @@ function formatBooking(booking: {
       avatarUrl: string | null
     } | null
     teacherProfile: {
+      id: string
       isVerified: boolean
       averageRating: string | null
     } | null
@@ -74,6 +79,8 @@ function formatBooking(booking: {
 }) {
   return {
     id: booking.id,
+    studentId: booking.studentId,
+    teacherId: booking.teacherId,
     startAt: booking.startAt,
     endAt: booking.endAt,
     status:
@@ -92,6 +99,8 @@ function formatBooking(booking: {
         }
       : null,
     teacher: {
+      userId: booking.teacherId,
+      profileId: booking.teacher?.teacherProfile?.id ?? null,
       fullName: booking.teacher?.profile
         ? `${booking.teacher.profile.firstName} ${booking.teacher.profile.lastName}`.trim()
         : null,
@@ -385,6 +394,53 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
       }),
       auth: true,
     }
+  )
+  .patch(
+    '/:id/confirm',
+    async ({ params, user, status }) => {
+      if (user.role !== 'teacher') {
+        return status(403, { message: 'Only teachers can confirm bookings' })
+      }
+
+      const booking = await db.query.bookings.findFirst({
+        where: eq(bookings.id, params.id),
+      })
+      if (!booking) return status(404, { message: 'Booking not found' })
+      if (booking.teacherId !== user.id) {
+        return status(403, { message: 'You cannot confirm this booking' })
+      }
+      if (booking.status !== 'pending' || booking.startAt <= new Date()) {
+        return status(409, {
+          message: 'Only upcoming pending bookings can be confirmed',
+        })
+      }
+
+      const [confirmedBooking] = await db
+        .update(bookings)
+        .set({ status: 'confirmed' })
+        .where(
+          and(
+            eq(bookings.id, params.id),
+            eq(bookings.teacherId, user.id),
+            eq(bookings.status, 'pending'),
+            gt(bookings.startAt, new Date())
+          )
+        )
+        .returning()
+      if (!confirmedBooking) {
+        return status(409, { message: 'Booking can no longer be confirmed' })
+      }
+
+      const bookingDetails = await db.query.bookings.findFirst({
+        ...bookingQueryConfig,
+        where: eq(bookings.id, confirmedBooking.id),
+      })
+      if (!bookingDetails) {
+        return status(500, { message: 'Confirmed booking could not be loaded' })
+      }
+      return status(200, { data: formatBooking(bookingDetails) })
+    },
+    { params: t.Object({ id: t.String() }), auth: true }
   )
   .patch(
     '/:id/cancel',

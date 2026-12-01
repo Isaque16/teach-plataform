@@ -540,6 +540,7 @@ BOOKINGS (Requires Auth)
 ├─ POST   /api/bookings                    Create booking
 ├─ GET    /api/bookings                    List user bookings
 ├─ GET    /api/bookings/:id                Booking details
+├─ PATCH  /api/bookings/:id/confirm        Confirm pending booking (teacher)
 └─ PATCH  /api/bookings/:id/cancel         Cancel booking
 
 REVIEWS (Requires Auth)
