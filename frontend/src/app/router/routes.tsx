@@ -5,6 +5,7 @@ import SignUpPage from '~/pages/SignUpPage.tsx'
 import LoginPage from '~/pages/LoginPage.tsx'
 import VerifyEmailPage from '~/pages/VerifyEmailPage.tsx'
 import ProfilePage from '~/pages/ProfilePage.tsx'
+import ProtectedRoute from './ProtectedRoute'
 
 const PlansPage = () => (
   <div className="min-h-screen p-10">
@@ -39,6 +40,10 @@ export const routes: RouteObject[] = [
   },
   {
     path: '/profile',
-    element: <ProfilePage />,
+    element: (
+      <ProtectedRoute allowedRoles={['student', 'teacher']}>
+        <ProfilePage />
+      </ProtectedRoute>
+    ),
   },
 ]

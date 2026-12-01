@@ -298,6 +298,8 @@ export default function PlansPage() {
 - As alterações usam os endpoints Eden tipados em `frontend/src/eden/profileService.ts`.
 - Criar, editar ou excluir disponibilidades exige sessão de professor e valida a propriedade do perfil.
 
+`ProtectedRoute` aguarda a restauração da sessão, redireciona usuários não autenticados para o login preservando o destino e pode restringir papéis. `LoadingSpinner`, `ErrorMessage`, `SuccessMessage` e `ToastProvider` são os componentes reutilizáveis para estados de carregamento e feedback.
+
 **Endpoints utilizados**:
 
 - `GET /api/profile`, `POST /api/profile`, `PUT /api/profile`
@@ -463,7 +465,8 @@ GET http://localhost:3333/api/reviews?targetUserId=...&limit=20
 - [x] Criar `LoginPage` com fluxo de autenticação
 - [x] Criar páginas de perfil protegidas por autenticação e tipo de conta
 - [ ] Implementar sistema de reviews
-- [ ] Adicionar interceptor de erros 401/403
+- [x] Proteger rotas e apresentar feedback reutilizável de carregamento, erros e sucesso
+- [ ] Adicionar interceptor global para erros 401/403
 
 ---
 

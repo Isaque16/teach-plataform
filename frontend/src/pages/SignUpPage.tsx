@@ -8,6 +8,7 @@ import {
   requestAuthLink,
   type AccountType,
 } from '~/eden/authService'
+import ErrorMessage from '~/shared/components/ErrorMessage'
 
 const accountTypes: {
   value: AccountType
@@ -130,14 +131,7 @@ export default function SignUpPage() {
           </div>
         </div>
 
-        {error && (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage message={error} />}
 
         <button
           type="submit"

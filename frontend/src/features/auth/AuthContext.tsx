@@ -4,6 +4,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -30,15 +31,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null)
   const [isLoading, setIsLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const sessionRevision = useRef(0)
 
   useEffect(() => {
     let active = true
+    const requestRevision = sessionRevision.current
     getCurrentUser()
       .then((currentUser) => {
-        if (active) setUser(currentUser)
+        if (active && requestRevision === sessionRevision.current) {
+          setUser(currentUser)
+        }
       })
       .catch((cause: unknown) => {
-        if (!active) return
+        if (!active || requestRevision !== sessionRevision.current) return
         setError(
           getApiErrorMessage(
             cause,
@@ -47,7 +52,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         )
       })
       .finally(() => {
-        if (active) setIsLoading(false)
+        if (active && requestRevision === sessionRevision.current) {
+          setIsLoading(false)
+        }
       })
 
     return () => {
@@ -57,8 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const establishSession = useCallback(
     (token: string, authenticatedUser: AuthUser) => {
+      sessionRevision.current += 1
       setSessionToken(token)
       setUser(authenticatedUser)
+      setIsLoading(false)
       setError(null)
     },
     []
@@ -66,7 +75,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signOut = useCallback(async () => {
     await signOutRequest()
+    sessionRevision.current += 1
     setUser(null)
+    setIsLoading(false)
     setError(null)
   }, [])
 

@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { LoaderCircle, Plus, Save, Trash2 } from 'lucide-react'
 
 import { getApiErrorMessage, type AuthUser } from '~/eden/authService'
+import { useToast } from '~/features/ui/useToast'
 import {
   createAvailability,
   createTeacherProfile,
@@ -15,6 +16,8 @@ import {
   updateTeacherProfile,
   type AvailabilityInput,
 } from '~/eden/profileService'
+import ErrorMessage from '~/shared/components/ErrorMessage'
+import LoadingSpinner from '~/shared/components/LoadingSpinner'
 
 type TeacherPageData = {
   profile: Awaited<ReturnType<typeof getProfile>>
@@ -96,7 +99,7 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
     null
   )
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const { notify } = useToast()
 
   function applyPageData(data: TeacherPageData) {
     setPageData(data)
@@ -149,7 +152,6 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
     event.preventDefault()
     setSaving(true)
     setError(null)
-    setSuccess(null)
 
     try {
       const input = {
@@ -167,7 +169,7 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
         await createTeacherProfile(input)
       }
       await refreshPageData()
-      setSuccess('Your teacher profile has been saved.')
+      notify('Your teacher profile has been saved.')
     } catch (cause) {
       setError(
         getApiErrorMessage(cause, 'Unable to save your profile. Please retry.')
@@ -206,11 +208,10 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
     if (!teacherId) return
     setSavingAvailability('new')
     setError(null)
-    setSuccess(null)
     try {
       await createAvailability(availabilityInput(newAvailability, teacherId))
       await refreshPageData()
-      setSuccess('Weekly availability added.')
+      notify('Weekly availability added.')
     } catch (cause) {
       setError(
         getApiErrorMessage(
@@ -233,14 +234,13 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
     if (!teacherId || !draft) return
     setSavingAvailability(availability.id)
     setError(null)
-    setSuccess(null)
     try {
       await updateAvailability(
         availability.id,
         availabilityInput(draft, teacherId)
       )
       await refreshPageData()
-      setSuccess('Weekly availability updated.')
+      notify('Weekly availability updated.')
     } catch (cause) {
       setError(
         getApiErrorMessage(
@@ -256,11 +256,10 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
   async function handleDeleteAvailability(availabilityId: string) {
     setSavingAvailability(availabilityId)
     setError(null)
-    setSuccess(null)
     try {
       await deleteAvailability(availabilityId)
       await refreshPageData()
-      setSuccess('Weekly availability removed.')
+      notify('Weekly availability removed.')
     } catch (cause) {
       setError(getApiErrorMessage(cause, 'Unable to remove this availability.'))
     } finally {
@@ -271,10 +270,7 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
   if (loading) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center">
-        <p className="flex items-center gap-3 text-dark-blue" role="status">
-          <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-          Loading your profile…
-        </p>
+        <LoadingSpinner label="Loading your profile…" />
       </main>
     )
   }
@@ -297,22 +293,7 @@ export default function TeacherProfilePage({ user }: { user: AuthUser }) {
           <p className="mt-2 text-blue-gray">{user.email}</p>
         </header>
 
-        {error && (
-          <p
-            role="alert"
-            className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {error}
-          </p>
-        )}
-        {success && (
-          <p
-            role="status"
-            className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            {success}
-          </p>
-        )}
+        {error && <ErrorMessage message={error} className="mb-6" />}
 
         <section className="mb-8 grid gap-4 sm:grid-cols-3">
           <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

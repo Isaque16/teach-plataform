@@ -5,6 +5,7 @@ import Navbar from '../shared/layout/navbar'
 import AppRouter from './router/AppRoute.tsx'
 import Footer from '../shared/layout/footer'
 import { AuthProvider } from '~/features/auth/AuthContext'
+import { ToastProvider } from '~/features/ui/ToastProvider'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -20,9 +21,11 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <BrowserRouter>
         <AuthProvider>
-          <Navbar />
-          <AppRouter />
-          <Footer />
+          <ToastProvider>
+            <Navbar />
+            <AppRouter />
+            <Footer />
+          </ToastProvider>
         </AuthProvider>
       </BrowserRouter>
     </QueryClientProvider>

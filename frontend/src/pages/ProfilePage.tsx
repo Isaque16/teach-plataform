@@ -1,7 +1,7 @@
 import { Navigate, useLocation } from 'react-router-dom'
-import { LoaderCircle } from 'lucide-react'
 
 import { useAuth } from '~/features/auth/AuthContext'
+import LoadingSpinner from '~/shared/components/LoadingSpinner'
 import StudentProfilePage from '~/pages/StudentProfilePage'
 import TeacherProfilePage from '~/pages/TeacherProfilePage'
 
@@ -12,10 +12,7 @@ export default function ProfilePage() {
   if (isLoading) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center">
-        <p className="flex items-center gap-3 text-dark-blue" role="status">
-          <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-          Checking your session…
-        </p>
+        <LoadingSpinner label="Checking your session…" />
       </main>
     )
   }

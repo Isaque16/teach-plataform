@@ -15,6 +15,7 @@ import {
   requestAuthLink,
   type AccountType,
 } from '~/eden/authService'
+import ErrorMessage from '~/shared/components/ErrorMessage'
 
 type VerifyLocationState = {
   email?: string
@@ -107,12 +108,9 @@ export default function VerifyEmailPage() {
         title="Link could not be verified"
         description="Sign-in links can only be used once and expire after 15 minutes."
       >
-        <p
-          role="alert"
-          className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {error ?? 'This link is invalid or has expired.'}
-        </p>
+        <ErrorMessage
+          message={error ?? 'This link is invalid or has expired.'}
+        />
         <div className="mt-6 flex flex-col gap-3 sm:flex-row">
           {email ? (
             <button
@@ -170,14 +168,7 @@ export default function VerifyEmailPage() {
         </div>
       </div>
 
-      {error && (
-        <p
-          role="alert"
-          className="mt-5 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-        >
-          {error}
-        </p>
-      )}
+      {error && <ErrorMessage message={error} className="mt-5" />}
       {resent && (
         <p
           role="status"

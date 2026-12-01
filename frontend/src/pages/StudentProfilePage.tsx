@@ -2,6 +2,9 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { LoaderCircle, Save } from 'lucide-react'
 
 import { getApiErrorMessage, type AuthUser } from '~/eden/authService'
+import { useToast } from '~/features/ui/useToast'
+import ErrorMessage from '~/shared/components/ErrorMessage'
+import LoadingSpinner from '~/shared/components/LoadingSpinner'
 import {
   createStudentProfile,
   getBookings,
@@ -42,7 +45,7 @@ export default function StudentProfilePage({ user }: { user: AuthUser }) {
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [success, setSuccess] = useState<string | null>(null)
+  const { notify } = useToast()
 
   useEffect(() => {
     let active = true
@@ -79,7 +82,6 @@ export default function StudentProfilePage({ user }: { user: AuthUser }) {
     event.preventDefault()
     setSaving(true)
     setError(null)
-    setSuccess(null)
 
     const input = {
       name: name.trim(),
@@ -101,7 +103,7 @@ export default function StudentProfilePage({ user }: { user: AuthUser }) {
 
       const updatedProfile = await getProfile()
       setProfile(updatedProfile)
-      setSuccess('Your profile has been saved.')
+      notify('Your profile has been saved.')
     } catch (cause) {
       setError(
         getApiErrorMessage(cause, 'Unable to save your profile. Please retry.')
@@ -114,10 +116,7 @@ export default function StudentProfilePage({ user }: { user: AuthUser }) {
   if (loading) {
     return (
       <main className="flex min-h-[60vh] items-center justify-center">
-        <p className="flex items-center gap-3 text-dark-blue" role="status">
-          <LoaderCircle aria-hidden="true" className="size-5 animate-spin" />
-          Loading your profile…
-        </p>
+        <LoadingSpinner label="Loading your profile…" />
       </main>
     )
   }
@@ -135,22 +134,7 @@ export default function StudentProfilePage({ user }: { user: AuthUser }) {
           <p className="mt-2 text-blue-gray">{user.email}</p>
         </header>
 
-        {error && (
-          <p
-            role="alert"
-            className="mb-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {error}
-          </p>
-        )}
-        {success && (
-          <p
-            role="status"
-            className="mb-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-800"
-          >
-            {success}
-          </p>
-        )}
+        {error && <ErrorMessage message={error} className="mb-6" />}
 
         <div className="grid gap-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(300px,0.9fr)]">
           <section className="rounded-3xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">

@@ -4,6 +4,7 @@ import { LoaderCircle, Mail } from 'lucide-react'
 
 import AuthPageShell from '~/features/auth/AuthPageShell'
 import { getApiErrorMessage, requestAuthLink } from '~/eden/authService'
+import ErrorMessage from '~/shared/components/ErrorMessage'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')
@@ -72,14 +73,7 @@ export default function LoginPage() {
           </div>
         </div>
 
-        {error && (
-          <p
-            role="alert"
-            className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
-          >
-            {error}
-          </p>
-        )}
+        {error && <ErrorMessage message={error} />}
 
         <button
           type="submit"

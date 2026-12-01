@@ -112,16 +112,15 @@
 
 #### Prioridade 3️⃣: Componentes
 
-- [ ] Task 2.8: ProtectedRoute Component (1h)
-  - [ ] Verificar autenticação
-  - [ ] Verificar tipo de usuário
-  - [ ] Redirecionar se necessário
+- [x] Task 2.8: ProtectedRoute Component (1h)
+  - [x] Verificar autenticação e aguardar restauração da sessão
+  - [x] Verificar tipo de usuário autorizado
+  - [x] Preservar rota de destino no login e redirecionar após autenticação
 
-- [ ] Task 2.9: UI Components (2h)
-  - [ ] LoadingSpinner
-  - [ ] ErrorMessage
-  - [ ] SuccessMessage
-  - [ ] Toast system
+- [x] Task 2.9: UI Components (2h)
+  - [x] LoadingSpinner acessível
+  - [x] ErrorMessage e SuccessMessage reutilizáveis
+  - [x] Toast system com dismiss automático/manual
 
 **SUBTOTAL FRONTEND FASE 1**: ~29 horas
 
