@@ -82,7 +82,7 @@ describe('Teachers Router', () => {
 
     const data = await response.json()
     expect(Array.isArray(data)).toBe(true)
-    expect(data.length).toBe(1)
+    expect(data).toHaveLength(1)
   })
 
   it('should return a specific teacher with id', async () => {

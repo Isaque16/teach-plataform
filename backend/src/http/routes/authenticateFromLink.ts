@@ -1,44 +1,87 @@
-import Elysia, { NotFoundError, t } from 'elysia'
-import { auth } from '../auth'
-import dayjs from 'dayjs'
-import { authLinks } from '@/db/schema'
-import { eq } from 'drizzle-orm'
+import Elysia, { t } from 'elysia'
+import { and, eq, gt, isNull } from 'drizzle-orm'
+
 import db from '@/db/connection'
+import { authLinks, users } from '@/db/schema'
+import { accountTypeSchema, auth } from '../auth'
 
-const authenticateFromLink = new Elysia().use(auth).get(
-  '/auth-links/authenticate',
-  async ({ query, signUser, redirect }) => {
-    const { code } = query
+const invalidLink = {
+  code: 'INVALID_AUTH_LINK' as const,
+  message: 'This authentication link is invalid or has expired. Please request a new one.',
+}
 
-    const authLinkFromCode = await db.query.authLinks.findFirst({
-      where: (fields, { eq }) => eq(fields.code, code),
-    })
+const authenticateFromLink = new Elysia().use(auth).post(
+  '/authenticate-from-link',
+  async ({ body, authLinkJwt, signUser, status }) => {
+    const payload = await authLinkJwt.verify(body.token)
 
-    if (!authLinkFromCode) {
-      throw new NotFoundError('Auth link not found, please generate a new one.')
+    if (!payload) {
+      return status(401, invalidLink)
     }
 
-    const daysSinceAuthLinkWasCreated = dayjs().diff(
-      authLinkFromCode.createdAt,
-      'days'
-    )
+    const [consumedLink] = await db
+      .update(authLinks)
+      .set({ usedAt: new Date() })
+      .where(
+        and(
+          eq(authLinks.code, payload.jti),
+          eq(authLinks.email, payload.email),
+          isNull(authLinks.usedAt),
+          gt(authLinks.expiresAt, new Date())
+        )
+      )
+      .returning({ email: authLinks.email })
 
-    if (daysSinceAuthLinkWasCreated > 7) {
-      throw new Error('Auth link expired, please generate a new one.')
+    if (!consumedLink) {
+      return status(401, invalidLink)
     }
 
-    await signUser({
-      sub: authLinkFromCode.userId,
+    const email = consumedLink.email
+    const accountType = payload.accountType ?? body.accountType ?? 'student'
+
+    let user = await db.query.users.findFirst({
+      where: (fields, { eq }) => eq(fields.email, email),
     })
+    let isNewUser = false
 
-    await db.delete(authLinks).where(eq(authLinks.code, code))
+    if (!user) {
+      const [created] = await db
+        .insert(users)
+        .values({ email, role: accountType })
+        .onConflictDoNothing({ target: users.email })
+        .returning()
 
-    redirect('/')
+      user =
+        created ??
+        (await db.query.users.findFirst({
+          where: (fields, { eq }) => eq(fields.email, email),
+        }))
+      isNewUser = Boolean(created)
+    }
+
+    if (!user) {
+      throw new Error(`Failed to find or create user for ${email}`)
+    }
+
+    const sessionToken = await signUser({ sub: user.id, role: user.role })
+
+    console.info(`[auth] ${isNewUser ? 'New user signed up' : 'User signed in'}: ${user.id}`)
+
+    return {
+      sessionToken,
+      isNewUser,
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        createdAt: user.createdAt,
+      },
+    }
   },
   {
-    query: t.Object({
-      code: t.String(),
-      redirect: t.String(),
+    body: t.Object({
+      token: t.String({ minLength: 1 }),
+      accountType: t.Optional(accountTypeSchema),
     }),
   }
 )

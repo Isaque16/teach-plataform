@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { api } from '@/eden/client'
+import eden from '../eden'
 import { useNavigate } from 'react-router-dom'
 
 export default function SignUpPage() {
@@ -12,7 +12,8 @@ export default function SignUpPage() {
     setLoading(true)
 
     try {
-      await api.sendAuthLink.post({ email })
+      const { error } = await eden.api['send-auth-link'].post({ email })
+      if (error) throw error
       alert('Check your email for the authentication link.')
       navigate('/verify-email')
     } catch (error) {

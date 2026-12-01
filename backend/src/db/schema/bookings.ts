@@ -45,4 +45,4 @@ const bookingsRelation = relations(bookings, ({ one }) => ({
   student: one(users, { fields: [bookings.studentId], references: [users.id] }),
 }))
 
-export { bookings, bookingsSelectSchema, bookingsInsertSchema, bookingsUpdateSchema, bookingsRelation }
+export { bookings, bookingStatusEnum, bookingsSelectSchema, bookingsInsertSchema, bookingsUpdateSchema, bookingsRelation }

@@ -136,38 +136,6 @@ POST /api/sign-out                    # Logout
 
 ---
 
-## 📚 Documentation
-
-This project includes comprehensive documentation:
-
-### 📖 Documents Created
-
-1. **[IMPLEMENTATION_SUMMARY.md](./IMPLEMENTATION_SUMMARY.md)** (230+ lines)
-   - Detailed summary of all changes
-   - Backend alignment
-   - Next steps with checklist
-
-2. **[INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md)** (500+ lines)
-   - Step-by-step integration guide
-   - Code examples with React Query
-   - Complete JWT authentication flow
-   - Context API for auth management
-   - Endpoints to test
-
-3. **[SETUP_GUIDE.md](./SETUP_GUIDE.md)** (400+ lines)
-   - Complete project setup
-   - PostgreSQL configuration
-   - Environment variables
-   - Troubleshooting
-   - Deploy preparation
-
-4. **[CHANGES_SUMMARY.md](./CHANGES_SUMMARY.md)** (200+ lines)
-   - Complete list of modified files
-   - Change metrics
-   - Compilation history
-
----
-
 ## 💻 Tech Stack
 
 ### Frontend
@@ -401,10 +369,8 @@ cd frontend && npm run dev        # Frontend (port 8080)
 ---
 
 ### Additional Documentation
-- [📋 IMPLEMENTATION_SUMMARY.md](./IMPLEMENTATION_SUMMARY.md) - What was implemented
 - [🔗 INTEGRATION_GUIDE.md](./INTEGRATION_GUIDE.md) - How to integrate with backend
 - [⚙️ SETUP_GUIDE.md](./SETUP_GUIDE.md) - How to run the project
-- [📝 CHANGES_SUMMARY.md](./CHANGES_SUMMARY.md) - Detailed list of changes
 
 ---
 
