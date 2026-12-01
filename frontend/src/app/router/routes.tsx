@@ -7,13 +7,8 @@ import LoginPage from '~/pages/LoginPage.tsx'
 import VerifyEmailPage from '~/pages/VerifyEmailPage.tsx'
 import ProfilePage from '~/pages/ProfilePage.tsx'
 import BookingsPage from '~/pages/BookingsPage.tsx'
+import PlansPage from '~/pages/PlansPage.tsx'
 import ProtectedRoute from './ProtectedRoute'
-
-const PlansPage = () => (
-  <div className="min-h-screen p-10">
-    <h1 className="text-4xl font-bold">Plans</h1>
-  </div>
-)
 
 export const routes: RouteObject[] = [
   {

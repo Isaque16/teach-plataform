@@ -271,18 +271,18 @@
 
 #### Prioridade 4️⃣: Planos
 
-- [ ] Task 4.9: PlansPage Upgrade (4h)
-  - [ ] Integrar com API
-  - [ ] 3 cards de planos
-  - [ ] Features list
-  - [ ] Destaque plano atual
-  - [ ] Botão "Choose"
+- [x] Task 4.9: PlansPage Upgrade (4h)
+  - [x] Integrar com API
+  - [x] 3 cards de planos
+  - [x] Features list
+  - [x] Destaque plano atual
+  - [x] Botão "Choose"
 
-- [ ] Task 4.10: PlanUpgradeDialog (2h)
-  - [ ] Modal
-  - [ ] Mostrar preço
-  - [ ] Lições/mês
-  - [ ] Botão confirmar
+- [x] Task 4.10: PlanUpgradeDialog (2h)
+  - [x] Modal
+  - [x] Mostrar preço
+  - [x] Lições/mês
+  - [x] Botão confirmar
 
 **SUBTOTAL FRONTEND FASE 2**: ~32 horas
 
