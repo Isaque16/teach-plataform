@@ -86,13 +86,21 @@ export default function BookingCard({
         )}
         {role === 'student' &&
           booking.status === 'completed' &&
-          teacherProfileId && (
+          booking.bookingStatus === 'completed' &&
+          teacherProfileId &&
+          !booking.reviewedByCurrentUser && (
             <Link
               to={`/teachers/${teacherProfileId}#reviews`}
               className="font-semibold text-orange-strong hover:underline"
             >
               Write a review
             </Link>
+          )}
+        {role === 'student' &&
+          booking.status === 'completed' &&
+          booking.bookingStatus === 'completed' &&
+          booking.reviewedByCurrentUser && (
+            <span className="text-sm text-blue-gray">Review submitted</span>
           )}
         {isUpcoming && booking.bookingStatus === 'pending' && onConfirm && (
           <button

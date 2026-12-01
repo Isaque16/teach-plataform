@@ -1,5 +1,16 @@
 import { Elysia, t } from 'elysia'
-import { and, count, eq, gte, gt, lt, ne, or, sql } from 'drizzle-orm'
+import {
+  and,
+  count,
+  eq,
+  gte,
+  gt,
+  inArray,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm'
 
 import db from '@/db/connection'
 import {
@@ -7,6 +18,7 @@ import {
   bookings,
   plans,
   profiles,
+  reviews,
   subjects,
   teacherSubjects,
 } from '@/db/schema'
@@ -162,8 +174,27 @@ const bookingsRoute = new Elysia({ prefix: '/bookings' })
 
       const hasMore = result.length > limit
       const page = hasMore ? result.slice(0, limit) : result
+      const bookingIds = page.map((booking) => booking.id)
+      const reviewedBookingIds =
+        bookingIds.length > 0
+          ? await db
+              .select({ bookingId: reviews.bookingId })
+              .from(reviews)
+              .where(
+                and(
+                  eq(reviews.reviewerId, user.id),
+                  inArray(reviews.bookingId, bookingIds)
+                )
+              )
+          : []
+      const reviewedIds = new Set(
+        reviewedBookingIds.map((review) => review.bookingId)
+      )
       return status(200, {
-        data: page.map(formatBooking),
+        data: page.map((booking) => ({
+          ...formatBooking(booking),
+          reviewedByCurrentUser: reviewedIds.has(booking.id),
+        })),
         pagination: {
           hasMore,
           nextCursor: hasMore ? (page[page.length - 1]?.id ?? null) : null,

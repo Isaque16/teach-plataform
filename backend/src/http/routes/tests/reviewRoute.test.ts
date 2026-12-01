@@ -14,9 +14,10 @@ import {
 } from '@/db/schema'
 import { env } from '@/env'
 import reviewRoute from '@/http/routes/reviewRoute'
+import bookingsRoute from '@/http/routes/bookingsRoute'
 
 const API = 'http://localhost/api'
-const app = new Elysia({ prefix: '/api' }).use(reviewRoute)
+const app = new Elysia({ prefix: '/api' }).use(reviewRoute).use(bookingsRoute)
 const userIds: string[] = []
 const subjectIds: string[] = []
 const bookingIds: string[] = []
@@ -177,6 +178,19 @@ describe('Reviews endpoints', () => {
       reviewer: { userId: student.id, fullName: 'Student Review Test' },
       booking: { id: firstBooking.id, subject: subject.name },
     })
+
+    const studentBookings = await authorizedRequest(student.id, '/bookings')
+    const studentBookingData = await studentBookings.json()
+    expect(
+      studentBookingData.data.find(
+        (booking: { id: string }) => booking.id === firstBooking.id
+      ).reviewedByCurrentUser
+    ).toBe(true)
+    expect(
+      studentBookingData.data.find(
+        (booking: { id: string }) => booking.id === secondBooking.id
+      ).reviewedByCurrentUser
+    ).toBe(false)
 
     const duplicate = await authorizedRequest(
       student.id,

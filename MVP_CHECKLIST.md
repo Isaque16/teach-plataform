@@ -252,22 +252,22 @@
 
 #### Prioridade 3️⃣: Reviews
 
-- [ ] Task 4.6: ReviewForm Component (3h)
-  - [ ] Star rating 1-5
-  - [ ] Textarea comentário
-  - [ ] Submit para API
-  - [ ] Validação
+- [x] Task 4.6: ReviewForm Component (3h)
+  - [x] Star rating 1-5
+  - [x] Textarea comentário
+  - [x] Submit para API
+  - [x] Validação
 
-- [ ] Task 4.7: ReviewsList Component (2h)
-  - [ ] Mostrar reviews
-  - [ ] Reviewer info
-  - [ ] Data
-  - [ ] Pagination
+- [x] Task 4.7: ReviewsList Component (2h)
+  - [x] Mostrar reviews
+  - [x] Reviewer info
+  - [x] Data
+  - [x] Pagination
 
-- [ ] Task 4.8: Integrar em TeacherDetail (2h)
-  - [ ] Mostrar avg rating
-  - [ ] Listar reviews
-  - [ ] Form para avaliar
+- [x] Task 4.8: Integrar em TeacherDetail (2h)
+  - [x] Mostrar avg rating
+  - [x] Listar reviews
+  - [x] Form para avaliar
 
 #### Prioridade 4️⃣: Planos
 

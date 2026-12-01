@@ -50,6 +50,10 @@ export async function getTeacherReviewPage(
   return data
 }
 
+export type TeacherReview = Awaited<
+  ReturnType<typeof getTeacherReviewPage>
+>['data'][number]
+
 export async function getTeacherAvailability(
   teacherId: string,
   startDate: string,
