@@ -214,20 +214,20 @@
 
 #### Prioridade 1️⃣: Busca
 
-- [ ] Task 4.1: TeachersPage com Filtros (5h)
-  - [ ] Integrar com API
-  - [ ] Dropdown subject
-  - [ ] Slider preço
-  - [ ] Filtro rating
-  - [ ] Ordenar por rating/preço
-  - [ ] Infinite scroll
+- [x] Task 4.1: TeachersPage com Filtros (5h)
+  - [x] Integrar com API
+  - [x] Dropdown subject
+  - [x] Slider preço
+  - [x] Filtro rating
+  - [x] Ordenar por rating/preço
+  - [x] Infinite scroll
 
-- [ ] Task 4.2: TeacherDetailPage (4h)
-  - [ ] Route /teachers/:id
-  - [ ] Perfil completo
-  - [ ] Reviews com pagination
-  - [ ] Calendário
-  - [ ] Botão "Book Lesson"
+- [x] Task 4.2: TeacherDetailPage (4h)
+  - [x] Route /teachers/:id
+  - [x] Perfil completo
+  - [x] Reviews com pagination
+  - [x] Calendário
+  - [x] Botão "Book Lesson"
 
 #### Prioridade 2️⃣: Agendamento
 

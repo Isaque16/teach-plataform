@@ -1,4 +1,5 @@
 import eden from './client'
+import { getTeacherById } from './teacherService'
 
 export async function getProfile() {
   const { data, error } = await eden.api.profile.get()
@@ -44,12 +45,7 @@ export async function getReviews(targetUserId: string) {
 }
 
 export async function getTeacherDetails(teacherId: string) {
-  const { data, error } = await eden.api.teachers({ id: teacherId }).get()
-  if (error) throw error
-  if (!data || !('availabilities' in data)) {
-    throw new Error('The teacher profile response was invalid.')
-  }
-  return data
+  return getTeacherById(teacherId)
 }
 
 type StudentProfileInput = {

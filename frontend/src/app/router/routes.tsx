@@ -1,6 +1,7 @@
 import { RouteObject } from 'react-router-dom'
 import HomePage from '~/pages/HomePage.tsx'
 import TeachersPage from '~/pages/TeachersPage.tsx'
+import TeacherDetailPage from '~/pages/TeacherDetailPage.tsx'
 import SignUpPage from '~/pages/SignUpPage.tsx'
 import LoginPage from '~/pages/LoginPage.tsx'
 import VerifyEmailPage from '~/pages/VerifyEmailPage.tsx'
@@ -21,6 +22,10 @@ export const routes: RouteObject[] = [
   {
     path: '/teachers',
     element: <TeachersPage />,
+  },
+  {
+    path: '/teachers/:id',
+    element: <TeacherDetailPage />,
   },
   {
     path: '/signup',
