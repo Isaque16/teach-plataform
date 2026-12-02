@@ -189,9 +189,16 @@ npm run preview  # Preview build
 bun run dev              # Development
 bun run db:generate      # Generate migrations
 bun run db:migrate       # Execute migrations
-bun run db:seed          # Populate database
+bun run db:seed          # Seed sample development data (NODE_ENV=development only)
 bun run db:studio        # Open Drizzle Studio
 ```
+
+The development seed is repeatable and does not delete existing data. It creates
+sample plans, subjects, teachers, students, and an admin account with the
+default email `admin@example.test` (override with `SEED_ADMIN_EMAIL`). The admin
+signs in through the email-link flow; it does not have a password. With the
+default development mail transport, use the Ethereal preview URL printed by the
+API to open the sign-in email.
 
 ---
 

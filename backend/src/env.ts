@@ -7,6 +7,10 @@ const envSchema = z.object({
   FRONTEND_URL: z.url().default('http://localhost:8080'),
   DATABASE_URL: z.url().min(1),
   JWT_SECRET_KEY: z.string().min(1),
+  SEED_ADMIN_EMAIL: z
+    .email()
+    .default('admin@example.test')
+    .transform((email) => email.trim().toLowerCase()),
 
   MAIL_TRANSPORT: z.enum(['smtp', 'ethereal', 'memory']).optional(),
   MAIL_FROM_NAME: z.string().default('Teach Platform'),

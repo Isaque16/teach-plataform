@@ -50,13 +50,13 @@ export default function MessagesBubble() {
           ref={message1Ref}
           className="w-fit py-2 px-5 bg-white rounded-xl rounded-br-xs shadow-md"
         >
-          Nunc, at libero neque
+          Hi! I want to improve my English.
         </span>
         <span
           ref={message2Ref}
           className="w-fit py-2 px-5 bg-white rounded-xl rounded-br-xs shadow-md"
         >
-          Viverra sed
+          Can we practice speaking?
         </span>
       </div>
       <div className="flex flex-col items-start gap-4 text-sm lg:text-lg text-white">
@@ -64,13 +64,13 @@ export default function MessagesBubble() {
           ref={message3Ref}
           className="w-fit py-2 px-5 bg-blue-gray rounded-xl rounded-bl-xs shadow-md"
         >
-          Turpis platea nunc mattis
+          Of course! Let's have a conversation.
         </span>
         <span
           ref={message4Ref}
           className="w-fit py-2 px-5 bg-blue-gray rounded-xl rounded-bl-xs shadow-md"
         >
-          Vitae viverra ut non
+          Tell me about your day.
         </span>
       </div>
     </div>

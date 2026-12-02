@@ -38,15 +38,11 @@
 }
 
 @utility btn-ghost {
-  &:hover {
-    @apply bg-orange-strong;
-  }
+  @apply bg-orange-strong text-white border;
 }
 
 @utility btn-outline {
-  &:hover {
-    @apply bg-orange-strong;
-  }
+  @apply border border-orange-strong text-orange-strong hover:bg-orange-strong hover:text-white;
 }
 
 @utility footer-title {

@@ -28,6 +28,7 @@ services:
       - API_BASE_URL=${API_BASE_URL}
       - FRONTEND_URL=${FRONTEND_URL:-http://localhost:8080}
       - JWT_SECRET_KEY=${JWT_SECRET_KEY}
+      - SEED_ADMIN_EMAIL=${SEED_ADMIN_EMAIL:-admin@example.test}
       - NODE_ENV=${NODE_ENV:-development}
     volumes:
       - ./backend:/usr/src/app

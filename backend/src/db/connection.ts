@@ -3,7 +3,7 @@ import postgres from 'postgres'
 import { env } from '@/env'
 import * as schema from './schema'
 
-const connection = postgres(env.DATABASE_URL)
+export const connection = postgres(env.DATABASE_URL)
 
 const db = drizzle(connection, { schema })
 
